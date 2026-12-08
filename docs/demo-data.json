@@ -1,0 +1,1970 @@
+{
+  "tool": "CrossCheck",
+  "version": "0.9.0",
+  "network": {
+    "chain_id": "onyx-1",
+    "rpc_url": "https://rpc.onyx.testnets.gno.land:443",
+    "gnoweb_base": "https://onyx.testnets.gno.land",
+    "registry_pkg": "gno.land/r/g19hmgm8zj0uyss4v5g98p2n9x8nu2epvldmqyp4/crosscheck",
+    "deployer": "g19hmgm8zj0uyss4v5g98p2n9x8nu2epvldmqyp4",
+    "deploy_tx_hash": "WADy1hCnFNQGu/CZi7GLhBdFYb9vO13MlqMUJ6u0PiY=",
+    "deploy_block_height": 1713944
+  },
+  "rule_catalog": [
+    {
+      "id": "GNO-01",
+      "severity": "CRITICAL",
+      "title": "Confused-Deputy OriginCaller Authentication",
+      "category": "Interrealm Auth"
+    },
+    {
+      "id": "GNO-02",
+      "severity": "CRITICAL",
+      "title": "Unguarded State-Mutating Crossing Entrypoint",
+      "category": "Access Control"
+    },
+    {
+      "id": "GNO-03",
+      "severity": "HIGH",
+      "title": "] Cross-Realm Reentrancy / CEI Violation",
+      "category": "Reentrancy"
+    },
+    {
+      "id": "GNO-04",
+      "severity": "HIGH",
+      "title": "] Unbounded AVL/Slice Iteration Gas-Bomb",
+      "category": "Denial of Service"
+    },
+    {
+      "id": "GNO-05",
+      "severity": "HIGH",
+      "title": "] Banker Coin-Conservation & Capability Safety",
+      "category": "Asset Safety"
+    },
+    {
+      "id": "GNO-06",
+      "severity": "MEDIUM",
+      "title": "] Unchecked Integer Arithmetic / Division-by-Zero",
+      "category": "Arithmetic Safety"
+    },
+    {
+      "id": "GNO-07",
+      "severity": "MEDIUM",
+      "title": "] Hardcoded Admin Address or Single-Step Ownership Lock",
+      "category": "Governance"
+    },
+    {
+      "id": "GNO-08",
+      "severity": "LOW",
+      "title": "] Unsanitized gnoweb Render Output (Markdown/SVG Injection)",
+      "category": "gnoweb Security"
+    }
+  ],
+  "profiles": {
+    "vulnerable_vault": {
+      "id": "vulnerable_vault",
+      "label": "Vulnerable Vault (BLOCK)",
+      "dir": "examples/vulnerable_vault",
+      "onyx_tx_hash": "YLLec5FiaM2AE69crSUlO/JTjB5KQW/m2FRLg5takMs=",
+      "onyx_block_height": 1713969,
+      "scan": {
+        "tool": "CrossCheck",
+        "version": "0.9.0",
+        "target": "examples/vulnerable_vault",
+        "package_path": "gno.land/r/demo/vulnerable_vault",
+        "score": 0,
+        "verdict": "BLOCK",
+        "attestation_digest": "sha256:7f8895457409208154d2933d72123c13a13055338264b59d8cd667f7ad281f00",
+        "files": [
+          {
+            "file": "vault.gno",
+            "sha256": "0491cc80ef042185c87101aa0d537d1befca801f31dbf756b4f584de9abac608",
+            "lines": 105
+          }
+        ],
+        "summary": {
+          "critical": 3,
+          "high": 10,
+          "medium": 5,
+          "low": 1,
+          "total": 19
+        },
+        "findings": [
+          {
+            "rule_id": "GNO-01",
+            "title": "Confused-Deputy OriginCaller Authentication",
+            "severity": "CRITICAL",
+            "file": "vault.gno",
+            "line": 43,
+            "function": "EmergencyDrain",
+            "snippet": "if unsafe.OriginCaller() != admin {",
+            "message": "Call to unsafe.OriginCaller() in EmergencyDrain exposes the realm to confused-deputy phishing across interrealm calls; use cur.Previous().Address().",
+            "remediation": "Replace OriginCaller() access control with cur.Previous().Address() on a threaded `cur realm` parameter (or pair tx-level checks with runtime.AssertOriginCall() and cur.Previous().IsUserCall())."
+          },
+          {
+            "rule_id": "GNO-01",
+            "title": "Confused-Deputy OriginCaller Authentication",
+            "severity": "CRITICAL",
+            "file": "vault.gno",
+            "line": 58,
+            "function": "SetAdmin",
+            "snippet": "if unsafe.OriginCaller() != admin {",
+            "message": "Call to unsafe.OriginCaller() in SetAdmin exposes the realm to confused-deputy phishing across interrealm calls; use cur.Previous().Address().",
+            "remediation": "Replace OriginCaller() access control with cur.Previous().Address() on a threaded `cur realm` parameter (or pair tx-level checks with runtime.AssertOriginCall() and cur.Previous().IsUserCall())."
+          },
+          {
+            "rule_id": "GNO-02",
+            "title": "Unguarded State-Mutating Crossing Entrypoint",
+            "severity": "CRITICAL",
+            "file": "vault.gno",
+            "line": 52,
+            "function": "SetFee",
+            "snippet": "func SetFee(cur realm, nextFee int64) {",
+            "message": "Exported crossing entrypoint SetFee mutates package state without any caller identity or ownership check (cur.Previous().Address()).",
+            "remediation": "Verify cur.Previous().Address() against an owner/role registry (e.g., ownable.AssertOwnedBy) before mutating privileged realm state."
+          },
+          {
+            "rule_id": "GNO-03",
+            "title": "Cross-Realm Reentrancy / CEI Violation",
+            "severity": "HIGH",
+            "file": "vault.gno",
+            "line": 48,
+            "function": "EmergencyDrain",
+            "snippet": "totalDep = 0",
+            "message": "State mutation in EmergencyDrain occurs AFTER external interaction (banker transfer cachedBanker.SendCoins at line 47), violating Checks-Effects-Interactions (reentrancy risk).",
+            "remediation": "Apply all state updates (balances, nonces, flags) BEFORE calling external realms via cross(cur) or transferring coins with banker.SendCoins."
+          },
+          {
+            "rule_id": "GNO-03",
+            "title": "Cross-Realm Reentrancy / CEI Violation",
+            "severity": "HIGH",
+            "file": "vault.gno",
+            "line": 71,
+            "function": "Withdraw",
+            "snippet": "balances.Set(caller.String(), curBal-amount)",
+            "message": "State mutation in Withdraw occurs AFTER external interaction (banker transfer b.SendCoins at line 70), violating Checks-Effects-Interactions (reentrancy risk).",
+            "remediation": "Apply all state updates (balances, nonces, flags) BEFORE calling external realms via cross(cur) or transferring coins with banker.SendCoins."
+          },
+          {
+            "rule_id": "GNO-04",
+            "title": "Unbounded AVL/Slice Iteration Gas-Bomb",
+            "severity": "HIGH",
+            "file": "vault.gno",
+            "line": 99,
+            "function": "Render",
+            "snippet": "notes.Iterate(\"\", \"\", func(k string, v any) bool {",
+            "message": "Unbounded Iterate() callback in Render never returns true for pagination/cap, creating a state-growth gas-bomb.",
+            "remediation": "Enforce an explicit iteration cap or use gno.land/p/nt/avl/pager/v0 and return true from the Iterate callback once the cap is reached."
+          },
+          {
+            "rule_id": "GNO-05",
+            "title": "Banker Coin-Conservation & Capability Safety",
+            "severity": "HIGH",
+            "file": "vault.gno",
+            "line": 20,
+            "function": "<package>",
+            "snippet": "cachedBanker banker.Banker",
+            "message": "Package-level variable \"cachedBanker\" persists a banker.Banker capability across transactions (irrevocable spend authority).",
+            "remediation": "Use banker.NewBanker(banker.BankerTypeOriginSend, cur) inside the function scope, validate recipient & positive amount, and pair OriginSend with runtime.AssertOriginCall()."
+          },
+          {
+            "rule_id": "GNO-05",
+            "title": "Banker Coin-Conservation & Capability Safety",
+            "severity": "HIGH",
+            "file": "vault.gno",
+            "line": 31,
+            "function": "Deposit",
+            "snippet": "sent := unsafe.OriginSend()",
+            "message": "unsafe.OriginSend() used in Deposit without runtime.AssertOriginCall(); intermediate realms can siphon or reuse the shared coin envelope.",
+            "remediation": "Use banker.NewBanker(banker.BankerTypeOriginSend, cur) inside the function scope, validate recipient & positive amount, and pair OriginSend with runtime.AssertOriginCall()."
+          },
+          {
+            "rule_id": "GNO-05",
+            "title": "Banker Coin-Conservation & Capability Safety",
+            "severity": "HIGH",
+            "file": "vault.gno",
+            "line": 46,
+            "function": "EmergencyDrain",
+            "snippet": "cachedBanker = banker.NewBanker(banker.BankerTypeRealmSend, cur)",
+            "message": "Persisting minted banker into package variable \"cachedBanker\" grants irrevocable spending authority across transactions.",
+            "remediation": "Use banker.NewBanker(banker.BankerTypeOriginSend, cur) inside the function scope, validate recipient & positive amount, and pair OriginSend with runtime.AssertOriginCall()."
+          },
+          {
+            "rule_id": "GNO-05",
+            "title": "Banker Coin-Conservation & Capability Safety",
+            "severity": "HIGH",
+            "file": "vault.gno",
+            "line": 47,
+            "function": "EmergencyDrain",
+            "snippet": "cachedBanker.SendCoins(cur.Address(), to, chain.Coins{chain.NewCoin(\"ugnot\", totalDep)})",
+            "message": "SendCoins recipient \"to\" in EmergencyDrain is user-supplied without empty/validity address verification.",
+            "remediation": "Use banker.NewBanker(banker.BankerTypeOriginSend, cur) inside the function scope, validate recipient & positive amount, and pair OriginSend with runtime.AssertOriginCall()."
+          },
+          {
+            "rule_id": "GNO-05",
+            "title": "Banker Coin-Conservation & Capability Safety",
+            "severity": "HIGH",
+            "file": "vault.gno",
+            "line": 47,
+            "function": "EmergencyDrain",
+            "snippet": "cachedBanker.SendCoins(cur.Address(), to, chain.Coins{chain.NewCoin(\"ugnot\", totalDep)})",
+            "message": "SendCoins in EmergencyDrain executes without a verified positive-amount / coin-conservation guard.",
+            "remediation": "Use banker.NewBanker(banker.BankerTypeOriginSend, cur) inside the function scope, validate recipient & positive amount, and pair OriginSend with runtime.AssertOriginCall()."
+          },
+          {
+            "rule_id": "GNO-05",
+            "title": "Banker Coin-Conservation & Capability Safety",
+            "severity": "HIGH",
+            "file": "vault.gno",
+            "line": 70,
+            "function": "Withdraw",
+            "snippet": "b.SendCoins(cur.Address(), to, chain.Coins{chain.NewCoin(\"ugnot\", amount)})",
+            "message": "SendCoins in Withdraw executes without a verified positive-amount / coin-conservation guard.",
+            "remediation": "Use banker.NewBanker(banker.BankerTypeOriginSend, cur) inside the function scope, validate recipient & positive amount, and pair OriginSend with runtime.AssertOriginCall()."
+          },
+          {
+            "rule_id": "GNO-05",
+            "title": "Banker Coin-Conservation & Capability Safety",
+            "severity": "HIGH",
+            "file": "vault.gno",
+            "line": 70,
+            "function": "Withdraw",
+            "snippet": "b.SendCoins(cur.Address(), to, chain.Coins{chain.NewCoin(\"ugnot\", amount)})",
+            "message": "SendCoins recipient \"to\" in Withdraw is user-supplied without empty/validity address verification.",
+            "remediation": "Use banker.NewBanker(banker.BankerTypeOriginSend, cur) inside the function scope, validate recipient & positive amount, and pair OriginSend with runtime.AssertOriginCall()."
+          },
+          {
+            "rule_id": "GNO-06",
+            "title": "Unchecked Integer Arithmetic / Division-by-Zero",
+            "severity": "MEDIUM",
+            "file": "vault.gno",
+            "line": 71,
+            "function": "Withdraw",
+            "snippet": "balances.Set(caller.String(), curBal-amount)",
+            "message": "Subtraction of unvalidated user parameter \"amount\" from curBal risks negative-amount minting or underflow.",
+            "remediation": "Validate amount > 0, check denominator != 0 before division, check amount <= balance before subtraction, and guard multiplications against int64 overflow."
+          },
+          {
+            "rule_id": "GNO-06",
+            "title": "Unchecked Integer Arithmetic / Division-by-Zero",
+            "severity": "MEDIUM",
+            "file": "vault.gno",
+            "line": 77,
+            "function": "SharePrice",
+            "snippet": "return (assets * 10000) / shares",
+            "message": "Division/modulo by user-supplied parameter \"shares\" in SharePrice without a zero check (division-by-zero panic).",
+            "remediation": "Validate amount > 0, check denominator != 0 before division, check amount <= balance before subtraction, and guard multiplications against int64 overflow."
+          },
+          {
+            "rule_id": "GNO-06",
+            "title": "Unchecked Integer Arithmetic / Division-by-Zero",
+            "severity": "MEDIUM",
+            "file": "vault.gno",
+            "line": 77,
+            "function": "SharePrice",
+            "snippet": "return (assets * 10000) / shares",
+            "message": "Unchecked integer multiplication involving user-supplied parameter \"assets\" in SharePrice risks int64/uint64 overflow.",
+            "remediation": "Validate amount > 0, check denominator != 0 before division, check amount <= balance before subtraction, and guard multiplications against int64 overflow."
+          },
+          {
+            "rule_id": "GNO-07",
+            "title": "Hardcoded Admin Address or Single-Step Ownership Lock",
+            "severity": "MEDIUM",
+            "file": "vault.gno",
+            "line": 18,
+            "function": "<package>",
+            "snippet": "admin = address(\"g1edq4dugw0sgat4zxcw9xardvuydqf6cgleuc8p\")",
+            "message": "Privileged role \"admin\" is initialized with a hardcoded Bech32 address; initialize dynamically via init(cur realm) with two-step rotation.",
+            "remediation": "Initialize admin via init(cur realm) / constructor and implement a two-step ProposeOwner -> AcceptOwnership transfer pattern."
+          },
+          {
+            "rule_id": "GNO-07",
+            "title": "Hardcoded Admin Address or Single-Step Ownership Lock",
+            "severity": "MEDIUM",
+            "file": "vault.gno",
+            "line": 57,
+            "function": "SetAdmin",
+            "snippet": "func SetAdmin(cur realm, next address) {",
+            "message": "Single-step admin transfer SetAdmin overwrites owner immediately without a two-step Propose/Accept handshake.",
+            "remediation": "Initialize admin via init(cur realm) / constructor and implement a two-step ProposeOwner -> AcceptOwnership transfer pattern."
+          },
+          {
+            "rule_id": "GNO-08",
+            "title": "Unsanitized gnoweb Render Output (Markdown/SVG Injection)",
+            "severity": "LOW",
+            "file": "vault.gno",
+            "line": 96,
+            "function": "Render",
+            "snippet": "func Render(path string) string {",
+            "message": "Render(path string) interpolates dynamic content into gnoweb Markdown/SVG without importing gno.land/p/nt/markdown/sanitize/v0 or escaping user strings.",
+            "remediation": "Import gno.land/p/nt/markdown/sanitize/v0 and sanitize dynamic text with sanitize.InlineText / sanitize.TableCell / sanitize.HTMLEscape."
+          }
+        ],
+        "call_graph": [
+          {
+            "from": "Deposit",
+            "to": "cur.Previous",
+            "kind": "auth_check",
+            "file": "vault.gno",
+            "line": 30,
+            "crossing": true
+          },
+          {
+            "from": "Deposit",
+            "to": "cur.Previous().Address",
+            "kind": "auth_check",
+            "file": "vault.gno",
+            "line": 30,
+            "crossing": true
+          },
+          {
+            "from": "Deposit",
+            "to": "unsafe.OriginSend",
+            "kind": "banker",
+            "file": "vault.gno",
+            "line": 31,
+            "crossing": true
+          },
+          {
+            "from": "Deposit",
+            "to": "balances.Set",
+            "kind": "state_write",
+            "file": "vault.gno",
+            "line": 35,
+            "crossing": true
+          },
+          {
+            "from": "Deposit",
+            "to": "notes.Set",
+            "kind": "state_write",
+            "file": "vault.gno",
+            "line": 36,
+            "crossing": true
+          },
+          {
+            "from": "Deposit",
+            "to": "totalDep",
+            "kind": "state_write",
+            "file": "vault.gno",
+            "line": 37,
+            "crossing": true
+          },
+          {
+            "from": "EmergencyDrain",
+            "to": "unsafe.OriginCaller",
+            "kind": "unsafe_origin",
+            "file": "vault.gno",
+            "line": 43,
+            "crossing": true
+          },
+          {
+            "from": "EmergencyDrain",
+            "to": "banker.NewBanker",
+            "kind": "banker",
+            "file": "vault.gno",
+            "line": 46,
+            "crossing": true
+          },
+          {
+            "from": "EmergencyDrain",
+            "to": "cachedBanker",
+            "kind": "state_write",
+            "file": "vault.gno",
+            "line": 46,
+            "crossing": true
+          },
+          {
+            "from": "EmergencyDrain",
+            "to": "cachedBanker.SendCoins",
+            "kind": "banker",
+            "file": "vault.gno",
+            "line": 47,
+            "crossing": true
+          },
+          {
+            "from": "EmergencyDrain",
+            "to": "totalDep",
+            "kind": "state_write",
+            "file": "vault.gno",
+            "line": 48,
+            "crossing": true
+          },
+          {
+            "from": "SetFee",
+            "to": "feeBps",
+            "kind": "state_write",
+            "file": "vault.gno",
+            "line": 53,
+            "crossing": true
+          },
+          {
+            "from": "SetAdmin",
+            "to": "unsafe.OriginCaller",
+            "kind": "unsafe_origin",
+            "file": "vault.gno",
+            "line": 58,
+            "crossing": true
+          },
+          {
+            "from": "SetAdmin",
+            "to": "admin",
+            "kind": "state_write",
+            "file": "vault.gno",
+            "line": 61,
+            "crossing": true
+          },
+          {
+            "from": "Withdraw",
+            "to": "cur.Previous",
+            "kind": "auth_check",
+            "file": "vault.gno",
+            "line": 67,
+            "crossing": true
+          },
+          {
+            "from": "Withdraw",
+            "to": "cur.Previous().Address",
+            "kind": "auth_check",
+            "file": "vault.gno",
+            "line": 67,
+            "crossing": true
+          },
+          {
+            "from": "Withdraw",
+            "to": "banker.NewBanker",
+            "kind": "banker",
+            "file": "vault.gno",
+            "line": 69,
+            "crossing": true
+          },
+          {
+            "from": "Withdraw",
+            "to": "b.SendCoins",
+            "kind": "banker",
+            "file": "vault.gno",
+            "line": 70,
+            "crossing": true
+          },
+          {
+            "from": "Withdraw",
+            "to": "balances.Set",
+            "kind": "state_write",
+            "file": "vault.gno",
+            "line": 71,
+            "crossing": true
+          },
+          {
+            "from": "Withdraw",
+            "to": "totalDep",
+            "kind": "state_write",
+            "file": "vault.gno",
+            "line": 72,
+            "crossing": true
+          }
+        ]
+      },
+      "sarif": {
+        "$schema": "https://json.schemastore.org/sarif-2.1.0.json",
+        "runs": [
+          {
+            "properties": {
+              "attestationDigest": "sha256:7f8895457409208154d2933d72123c13a13055338264b59d8cd667f7ad281f00",
+              "packagePath": "gno.land/r/demo/vulnerable_vault",
+              "score": 0,
+              "verdict": "BLOCK"
+            },
+            "results": [
+              {
+                "level": "error",
+                "locations": [
+                  {
+                    "physicalLocation": {
+                      "artifactLocation": {
+                        "uri": "vault.gno"
+                      },
+                      "region": {
+                        "snippet": {
+                          "text": "if unsafe.OriginCaller() != admin {"
+                        },
+                        "startLine": 43
+                      }
+                    }
+                  }
+                ],
+                "message": {
+                  "text": "Call to unsafe.OriginCaller() in EmergencyDrain exposes the realm to confused-deputy phishing across interrealm calls; use cur.Previous().Address()."
+                },
+                "ruleId": "GNO-01"
+              },
+              {
+                "level": "error",
+                "locations": [
+                  {
+                    "physicalLocation": {
+                      "artifactLocation": {
+                        "uri": "vault.gno"
+                      },
+                      "region": {
+                        "snippet": {
+                          "text": "if unsafe.OriginCaller() != admin {"
+                        },
+                        "startLine": 58
+                      }
+                    }
+                  }
+                ],
+                "message": {
+                  "text": "Call to unsafe.OriginCaller() in SetAdmin exposes the realm to confused-deputy phishing across interrealm calls; use cur.Previous().Address()."
+                },
+                "ruleId": "GNO-01"
+              },
+              {
+                "level": "error",
+                "locations": [
+                  {
+                    "physicalLocation": {
+                      "artifactLocation": {
+                        "uri": "vault.gno"
+                      },
+                      "region": {
+                        "snippet": {
+                          "text": "func SetFee(cur realm, nextFee int64) {"
+                        },
+                        "startLine": 52
+                      }
+                    }
+                  }
+                ],
+                "message": {
+                  "text": "Exported crossing entrypoint SetFee mutates package state without any caller identity or ownership check (cur.Previous().Address())."
+                },
+                "ruleId": "GNO-02"
+              },
+              {
+                "level": "error",
+                "locations": [
+                  {
+                    "physicalLocation": {
+                      "artifactLocation": {
+                        "uri": "vault.gno"
+                      },
+                      "region": {
+                        "snippet": {
+                          "text": "totalDep = 0"
+                        },
+                        "startLine": 48
+                      }
+                    }
+                  }
+                ],
+                "message": {
+                  "text": "State mutation in EmergencyDrain occurs AFTER external interaction (banker transfer cachedBanker.SendCoins at line 47), violating Checks-Effects-Interactions (reentrancy risk)."
+                },
+                "ruleId": "GNO-03"
+              },
+              {
+                "level": "error",
+                "locations": [
+                  {
+                    "physicalLocation": {
+                      "artifactLocation": {
+                        "uri": "vault.gno"
+                      },
+                      "region": {
+                        "snippet": {
+                          "text": "balances.Set(caller.String(), curBal-amount)"
+                        },
+                        "startLine": 71
+                      }
+                    }
+                  }
+                ],
+                "message": {
+                  "text": "State mutation in Withdraw occurs AFTER external interaction (banker transfer b.SendCoins at line 70), violating Checks-Effects-Interactions (reentrancy risk)."
+                },
+                "ruleId": "GNO-03"
+              },
+              {
+                "level": "error",
+                "locations": [
+                  {
+                    "physicalLocation": {
+                      "artifactLocation": {
+                        "uri": "vault.gno"
+                      },
+                      "region": {
+                        "snippet": {
+                          "text": "notes.Iterate(\"\", \"\", func(k string, v any) bool {"
+                        },
+                        "startLine": 99
+                      }
+                    }
+                  }
+                ],
+                "message": {
+                  "text": "Unbounded Iterate() callback in Render never returns true for pagination/cap, creating a state-growth gas-bomb."
+                },
+                "ruleId": "GNO-04"
+              },
+              {
+                "level": "error",
+                "locations": [
+                  {
+                    "physicalLocation": {
+                      "artifactLocation": {
+                        "uri": "vault.gno"
+                      },
+                      "region": {
+                        "snippet": {
+                          "text": "cachedBanker banker.Banker"
+                        },
+                        "startLine": 20
+                      }
+                    }
+                  }
+                ],
+                "message": {
+                  "text": "Package-level variable \"cachedBanker\" persists a banker.Banker capability across transactions (irrevocable spend authority)."
+                },
+                "ruleId": "GNO-05"
+              },
+              {
+                "level": "error",
+                "locations": [
+                  {
+                    "physicalLocation": {
+                      "artifactLocation": {
+                        "uri": "vault.gno"
+                      },
+                      "region": {
+                        "snippet": {
+                          "text": "sent := unsafe.OriginSend()"
+                        },
+                        "startLine": 31
+                      }
+                    }
+                  }
+                ],
+                "message": {
+                  "text": "unsafe.OriginSend() used in Deposit without runtime.AssertOriginCall(); intermediate realms can siphon or reuse the shared coin envelope."
+                },
+                "ruleId": "GNO-05"
+              },
+              {
+                "level": "error",
+                "locations": [
+                  {
+                    "physicalLocation": {
+                      "artifactLocation": {
+                        "uri": "vault.gno"
+                      },
+                      "region": {
+                        "snippet": {
+                          "text": "cachedBanker = banker.NewBanker(banker.BankerTypeRealmSend, cur)"
+                        },
+                        "startLine": 46
+                      }
+                    }
+                  }
+                ],
+                "message": {
+                  "text": "Persisting minted banker into package variable \"cachedBanker\" grants irrevocable spending authority across transactions."
+                },
+                "ruleId": "GNO-05"
+              },
+              {
+                "level": "error",
+                "locations": [
+                  {
+                    "physicalLocation": {
+                      "artifactLocation": {
+                        "uri": "vault.gno"
+                      },
+                      "region": {
+                        "snippet": {
+                          "text": "cachedBanker.SendCoins(cur.Address(), to, chain.Coins{chain.NewCoin(\"ugnot\", totalDep)})"
+                        },
+                        "startLine": 47
+                      }
+                    }
+                  }
+                ],
+                "message": {
+                  "text": "SendCoins recipient \"to\" in EmergencyDrain is user-supplied without empty/validity address verification."
+                },
+                "ruleId": "GNO-05"
+              },
+              {
+                "level": "error",
+                "locations": [
+                  {
+                    "physicalLocation": {
+                      "artifactLocation": {
+                        "uri": "vault.gno"
+                      },
+                      "region": {
+                        "snippet": {
+                          "text": "cachedBanker.SendCoins(cur.Address(), to, chain.Coins{chain.NewCoin(\"ugnot\", totalDep)})"
+                        },
+                        "startLine": 47
+                      }
+                    }
+                  }
+                ],
+                "message": {
+                  "text": "SendCoins in EmergencyDrain executes without a verified positive-amount / coin-conservation guard."
+                },
+                "ruleId": "GNO-05"
+              },
+              {
+                "level": "error",
+                "locations": [
+                  {
+                    "physicalLocation": {
+                      "artifactLocation": {
+                        "uri": "vault.gno"
+                      },
+                      "region": {
+                        "snippet": {
+                          "text": "b.SendCoins(cur.Address(), to, chain.Coins{chain.NewCoin(\"ugnot\", amount)})"
+                        },
+                        "startLine": 70
+                      }
+                    }
+                  }
+                ],
+                "message": {
+                  "text": "SendCoins in Withdraw executes without a verified positive-amount / coin-conservation guard."
+                },
+                "ruleId": "GNO-05"
+              },
+              {
+                "level": "error",
+                "locations": [
+                  {
+                    "physicalLocation": {
+                      "artifactLocation": {
+                        "uri": "vault.gno"
+                      },
+                      "region": {
+                        "snippet": {
+                          "text": "b.SendCoins(cur.Address(), to, chain.Coins{chain.NewCoin(\"ugnot\", amount)})"
+                        },
+                        "startLine": 70
+                      }
+                    }
+                  }
+                ],
+                "message": {
+                  "text": "SendCoins recipient \"to\" in Withdraw is user-supplied without empty/validity address verification."
+                },
+                "ruleId": "GNO-05"
+              },
+              {
+                "level": "warning",
+                "locations": [
+                  {
+                    "physicalLocation": {
+                      "artifactLocation": {
+                        "uri": "vault.gno"
+                      },
+                      "region": {
+                        "snippet": {
+                          "text": "balances.Set(caller.String(), curBal-amount)"
+                        },
+                        "startLine": 71
+                      }
+                    }
+                  }
+                ],
+                "message": {
+                  "text": "Subtraction of unvalidated user parameter \"amount\" from curBal risks negative-amount minting or underflow."
+                },
+                "ruleId": "GNO-06"
+              },
+              {
+                "level": "warning",
+                "locations": [
+                  {
+                    "physicalLocation": {
+                      "artifactLocation": {
+                        "uri": "vault.gno"
+                      },
+                      "region": {
+                        "snippet": {
+                          "text": "return (assets * 10000) / shares"
+                        },
+                        "startLine": 77
+                      }
+                    }
+                  }
+                ],
+                "message": {
+                  "text": "Division/modulo by user-supplied parameter \"shares\" in SharePrice without a zero check (division-by-zero panic)."
+                },
+                "ruleId": "GNO-06"
+              },
+              {
+                "level": "warning",
+                "locations": [
+                  {
+                    "physicalLocation": {
+                      "artifactLocation": {
+                        "uri": "vault.gno"
+                      },
+                      "region": {
+                        "snippet": {
+                          "text": "return (assets * 10000) / shares"
+                        },
+                        "startLine": 77
+                      }
+                    }
+                  }
+                ],
+                "message": {
+                  "text": "Unchecked integer multiplication involving user-supplied parameter \"assets\" in SharePrice risks int64/uint64 overflow."
+                },
+                "ruleId": "GNO-06"
+              },
+              {
+                "level": "warning",
+                "locations": [
+                  {
+                    "physicalLocation": {
+                      "artifactLocation": {
+                        "uri": "vault.gno"
+                      },
+                      "region": {
+                        "snippet": {
+                          "text": "admin = address(\"g1edq4dugw0sgat4zxcw9xardvuydqf6cgleuc8p\")"
+                        },
+                        "startLine": 18
+                      }
+                    }
+                  }
+                ],
+                "message": {
+                  "text": "Privileged role \"admin\" is initialized with a hardcoded Bech32 address; initialize dynamically via init(cur realm) with two-step rotation."
+                },
+                "ruleId": "GNO-07"
+              },
+              {
+                "level": "warning",
+                "locations": [
+                  {
+                    "physicalLocation": {
+                      "artifactLocation": {
+                        "uri": "vault.gno"
+                      },
+                      "region": {
+                        "snippet": {
+                          "text": "func SetAdmin(cur realm, next address) {"
+                        },
+                        "startLine": 57
+                      }
+                    }
+                  }
+                ],
+                "message": {
+                  "text": "Single-step admin transfer SetAdmin overwrites owner immediately without a two-step Propose/Accept handshake."
+                },
+                "ruleId": "GNO-07"
+              },
+              {
+                "level": "note",
+                "locations": [
+                  {
+                    "physicalLocation": {
+                      "artifactLocation": {
+                        "uri": "vault.gno"
+                      },
+                      "region": {
+                        "snippet": {
+                          "text": "func Render(path string) string {"
+                        },
+                        "startLine": 96
+                      }
+                    }
+                  }
+                ],
+                "message": {
+                  "text": "Render(path string) interpolates dynamic content into gnoweb Markdown/SVG without importing gno.land/p/nt/markdown/sanitize/v0 or escaping user strings."
+                },
+                "ruleId": "GNO-08"
+              }
+            ],
+            "tool": {
+              "driver": {
+                "informationUri": "https://github.com/alpharail-studio/crosscheck",
+                "name": "CrossCheck",
+                "rules": [
+                  {
+                    "fullDescription": {
+                      "text": "OriginCaller() reads tx.origin across the entire interrealm call chain, allowing a malicious intermediate realm to impersonate the signing EOA."
+                    },
+                    "help": {
+                      "text": "Replace OriginCaller() access control with cur.Previous().Address() on a threaded `cur realm` parameter (or pair tx-level checks with runtime.AssertOriginCall() and cur.Previous().IsUserCall())."
+                    },
+                    "id": "GNO-01",
+                    "name": "Confused-Deputy OriginCaller Authentication",
+                    "properties": {
+                      "category": "Interrealm Auth",
+                      "severity": "CRITICAL"
+                    },
+                    "shortDescription": {
+                      "text": "Confused-Deputy OriginCaller Authentication"
+                    }
+                  },
+                  {
+                    "fullDescription": {
+                      "text": "An exported crossing entrypoint mutates shared realm storage without asserting caller identity, ownership, or role authorization."
+                    },
+                    "help": {
+                      "text": "Verify cur.Previous().Address() against an owner/role registry (e.g., ownable.AssertOwnedBy) before mutating privileged realm state."
+                    },
+                    "id": "GNO-02",
+                    "name": "Unguarded State-Mutating Crossing Entrypoint",
+                    "properties": {
+                      "category": "Access Control",
+                      "severity": "CRITICAL"
+                    },
+                    "shortDescription": {
+                      "text": "Unguarded State-Mutating Crossing Entrypoint"
+                    }
+                  },
+                  {
+                    "fullDescription": {
+                      "text": "Realm state is mutated after an external cross(...) realm call or banker.SendCoins transfer, violating Checks-Effects-Interactions."
+                    },
+                    "help": {
+                      "text": "Apply all state updates (balances, nonces, flags) BEFORE calling external realms via cross(cur) or transferring coins with banker.SendCoins."
+                    },
+                    "id": "GNO-03",
+                    "name": "Cross-Realm Reentrancy / CEI Violation",
+                    "properties": {
+                      "category": "Reentrancy",
+                      "severity": "HIGH"
+                    },
+                    "shortDescription": {
+                      "text": "Cross-Realm Reentrancy / CEI Violation"
+                    }
+                  },
+                  {
+                    "fullDescription": {
+                      "text": "An exported realm function iterates an avl.Tree or growing slice without a page size / iteration cap, enabling state-growth DoS."
+                    },
+                    "help": {
+                      "text": "Enforce an explicit iteration cap or use gno.land/p/nt/avl/pager/v0 and return true from the Iterate callback once the cap is reached."
+                    },
+                    "id": "GNO-04",
+                    "name": "Unbounded AVL/Slice Iteration Gas-Bomb",
+                    "properties": {
+                      "category": "Denial of Service",
+                      "severity": "HIGH"
+                    },
+                    "shortDescription": {
+                      "text": "Unbounded AVL/Slice Iteration Gas-Bomb"
+                    }
+                  },
+                  {
+                    "fullDescription": {
+                      "text": "Unsafe OriginSend() payment handling, unvalidated SendCoins recipient/amount, or persisting a RealmSend banker in package state (irrevocable spending grant)."
+                    },
+                    "help": {
+                      "text": "Use banker.NewBanker(banker.BankerTypeOriginSend, cur) inside the function scope, validate recipient & positive amount, and pair OriginSend with runtime.AssertOriginCall()."
+                    },
+                    "id": "GNO-05",
+                    "name": "Banker Coin-Conservation & Capability Safety",
+                    "properties": {
+                      "category": "Asset Safety",
+                      "severity": "HIGH"
+                    },
+                    "shortDescription": {
+                      "text": "Banker Coin-Conservation & Capability Safety"
+                    }
+                  },
+                  {
+                    "fullDescription": {
+                      "text": "User-supplied int64/uint64 amounts are divided, multiplied, or subtracted without zero/bounds/overflow guards."
+                    },
+                    "help": {
+                      "text": "Validate amount > 0, check denominator != 0 before division, check amount <= balance before subtraction, and guard multiplications against int64 overflow."
+                    },
+                    "id": "GNO-06",
+                    "name": "Unchecked Integer Arithmetic / Division-by-Zero",
+                    "properties": {
+                      "category": "Arithmetic Safety",
+                      "severity": "MEDIUM"
+                    },
+                    "shortDescription": {
+                      "text": "Unchecked Integer Arithmetic / Division-by-Zero"
+                    }
+                  },
+                  {
+                    "fullDescription": {
+                      "text": "A hardcoded Bech32 address is embedded for admin privileges or ownership transfer lacks a two-step propose/accept handshake."
+                    },
+                    "help": {
+                      "text": "Initialize admin via init(cur realm) / constructor and implement a two-step ProposeOwner -> AcceptOwnership transfer pattern."
+                    },
+                    "id": "GNO-07",
+                    "name": "Hardcoded Admin Address or Single-Step Ownership Lock",
+                    "properties": {
+                      "category": "Governance",
+                      "severity": "MEDIUM"
+                    },
+                    "shortDescription": {
+                      "text": "Hardcoded Admin Address or Single-Step Ownership Lock"
+                    }
+                  },
+                  {
+                    "fullDescription": {
+                      "text": "Render(path string) interpolates user-controlled state or path strings into Markdown/HTML without sanitization."
+                    },
+                    "help": {
+                      "text": "Import gno.land/p/nt/markdown/sanitize/v0 and sanitize dynamic text with sanitize.InlineText / sanitize.TableCell / sanitize.HTMLEscape."
+                    },
+                    "id": "GNO-08",
+                    "name": "Unsanitized gnoweb Render Output (Markdown/SVG Injection)",
+                    "properties": {
+                      "category": "gnoweb Security",
+                      "severity": "LOW"
+                    },
+                    "shortDescription": {
+                      "text": "Unsanitized gnoweb Render Output (Markdown/SVG Injection)"
+                    }
+                  }
+                ],
+                "version": "0.9.0"
+              }
+            }
+          }
+        ],
+        "version": "2.1.0"
+      },
+      "fuzz": {
+        "target": "examples/vulnerable_vault",
+        "seed": 42,
+        "iterations": 250,
+        "invariants_checked": 6,
+        "passed": false,
+        "failures": [
+          {
+            "invariant": "INV-06_BANKER_ENVELOPE_INTEGRITY",
+            "rule_id": "GNO-05",
+            "seed": 42,
+            "step": 1,
+            "counterexample": [
+              "step=1 OriginSendReplay(envelope=1000ugnot, depth=2)"
+            ],
+            "details": "Unprotected OriginSend() or persisted RealmSend banker allowed double-credit / unauthorized spend across frames"
+          },
+          {
+            "invariant": "INV-02_CALLER_ISOLATION",
+            "rule_id": "GNO-01",
+            "seed": 42,
+            "step": 2,
+            "counterexample": [
+              "step=1 OriginSendReplay(envelope=1000ugnot, depth=2)",
+              "step=2 InterrealmPhish(origin=alice, prevRealm=r/mallory/bait)"
+            ],
+            "details": "Malicious intermediate realm r/mallory/bait bypassed auth via OriginCaller()==alice and hijacked 10000 ugnot"
+          },
+          {
+            "invariant": "INV-05_BOUNDED_GAS_EXECUTION",
+            "rule_id": "GNO-04",
+            "seed": 42,
+            "step": 6,
+            "counterexample": [
+              "step=1 OriginSendReplay(envelope=1000ugnot, depth=2)",
+              "step=2 InterrealmPhish(origin=alice, prevRealm=r/mallory/bait)",
+              "step=3 OriginSendReplay(envelope=1000ugnot, depth=2)",
+              "step=4 InterrealmPhish(origin=alice, prevRealm=r/mallory/bait)",
+              "step=5 OriginSendReplay(envelope=1000ugnot, depth=2)",
+              "step=6 ListEntries(treeSize=5120)"
+            ],
+            "details": "Unbounded AVL iteration scanned 5120 nodes without pagination cap (block gas DoS)"
+          },
+          {
+            "invariant": "INV-04_ARITHMETIC_NON_PANIC",
+            "rule_id": "GNO-06",
+            "seed": 42,
+            "step": 7,
+            "counterexample": [
+              "step=1 OriginSendReplay(envelope=1000ugnot, depth=2)",
+              "step=2 InterrealmPhish(origin=alice, prevRealm=r/mallory/bait)",
+              "step=3 OriginSendReplay(envelope=1000ugnot, depth=2)",
+              "step=4 InterrealmPhish(origin=alice, prevRealm=r/mallory/bait)",
+              "step=5 OriginSendReplay(envelope=1000ugnot, depth=2)",
+              "step=6 ListEntries(treeSize=5120)",
+              "step=7 SharePrice(assets=21000, shares=4611686018427387903)"
+            ],
+            "details": "Boundary input shares=4611686018427387903 triggered unchecked division-by-zero or int64 multiplication overflow"
+          },
+          {
+            "invariant": "INV-03_ADMIN_AUTHORITY_IMMUTABILITY",
+            "rule_id": "GNO-02",
+            "seed": 42,
+            "step": 13,
+            "counterexample": [
+              "step=6 ListEntries(treeSize=5120)",
+              "step=7 SharePrice(assets=21000, shares=4611686018427387903)",
+              "step=8 InterrealmPhish(origin=alice, prevRealm=r/mallory/bait)",
+              "step=9 SharePrice(assets=21000, shares=4611686018427387903)",
+              "step=10 Deposit(caller=alice, amt=1464)",
+              "step=11 OriginSendReplay(envelope=1000ugnot, depth=2)",
+              "step=12 ListEntries(treeSize=5240)",
+              "step=13 SetFee(caller=mallory, feeBps=9900)"
+            ],
+            "details": "Unprivileged caller mallory mutated privileged feeBps=9900 without ownership check"
+          },
+          {
+            "invariant": "INV-01_CONSERVATION_OF_FUNDS",
+            "rule_id": "GNO-03",
+            "seed": 42,
+            "step": 60,
+            "counterexample": [
+              "step=53 Deposit(caller=mallory, amt=1570)",
+              "step=54 SharePrice(assets=25855, shares=4611686018427387903)",
+              "step=55 Withdraw(caller=bob, amt=330)",
+              "step=56 Withdraw(caller=bob, amt=207)",
+              "step=57 SharePrice(assets=25318, shares=4611686018427387903)",
+              "step=58 ListEntries(treeSize=6160)",
+              "step=59 Withdraw(caller=bob, amt=1072)",
+              "step=60 Withdraw(caller=mallory, amt=1022)"
+            ],
+            "details": "Reentrant withdrawal via cross-realm callback broke solvency: vaultLiquidity=22202 < sumUserBalances=23224"
+          }
+        ]
+      },
+      "badge_svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"236\" height=\"28\" viewBox=\"0 0 236 28\" role=\"img\" aria-label=\"CrossCheck: BLOCK 0/100\">\n  <rect width=\"98\" height=\"28\" rx=\"4\" fill=\"#0f172a\"/>\n  <rect x=\"94\" width=\"142\" height=\"28\" rx=\"4\" fill=\"#dc2626\"/>\n  <rect x=\"94\" width=\"6\" height=\"28\" fill=\"#dc2626\"/>\n  <text x=\"49\" y=\"18\" fill=\"#f8fafc\" font-family=\"ui-monospace,SFMono-Regular,Menlo,monospace\" font-size=\"11\" font-weight=\"700\" text-anchor=\"middle\">CrossCheck</text>\n  <text x=\"165\" y=\"18\" fill=\"#ffffff\" font-family=\"ui-monospace,SFMono-Regular,Menlo,monospace\" font-size=\"11\" font-weight=\"700\" text-anchor=\"middle\">BLOCK 0/100</text>\n</svg>",
+      "sources": {
+        "vault.gno": "// Package vault is an INTENTIONALLY VULNERABLE Gno Interrealm Phase-3 fixture\n// used to benchmark CrossCheck's 8 security detectors and stateful invariant fuzzer.\n// DO NOT DEPLOY TO PRODUCTION.\npackage vault\n\nimport (\n\t\"chain\"\n\t\"chain/banker\"\n\t\"chain/runtime/unsafe\"\n\t\"strings\"\n\n\t\"gno.land/p/nt/avl/v0\"\n\t\"gno.land/p/nt/ufmt/v0\"\n)\n\nvar (\n\t// GNO-07: Hardcoded admin address with no two-step rotation.\n\tadmin = address(\"g1edq4dugw0sgat4zxcw9xardvuydqf6cgleuc8p\")\n\t// GNO-05: Persisted banker handle grants irrevocable spending authority.\n\tcachedBanker banker.Banker\n\n\tfeeBps   int64 = 50\n\ttotalDep int64\n\tbalances = avl.NewTree()\n\tnotes    = avl.NewTree()\n)\n\n// Deposit accepts ugnot via unguarded unsafe.OriginSend() (GNO-05).\nfunc Deposit(cur realm, note string) int64 {\n\tcaller := cur.Previous().Address()\n\tsent := unsafe.OriginSend()\n\tamt := sent.AmountOf(\"ugnot\")\n\n\tprev := BalanceOf(caller)\n\tbalances.Set(caller.String(), prev+amt)\n\tnotes.Set(caller.String(), note)\n\ttotalDep += amt\n\treturn prev + amt\n}\n\n// EmergencyDrain relies on unsafe.OriginCaller() (GNO-01 confused-deputy phishing!).\nfunc EmergencyDrain(cur realm, to address) {\n\tif unsafe.OriginCaller() != admin {\n\t\tpanic(\"not admin\")\n\t}\n\tcachedBanker = banker.NewBanker(banker.BankerTypeRealmSend, cur)\n\tcachedBanker.SendCoins(cur.Address(), to, chain.Coins{chain.NewCoin(\"ugnot\", totalDep)})\n\ttotalDep = 0\n}\n\n// SetFee mutates protocol fee without ANY caller or admin assertion (GNO-02).\nfunc SetFee(cur realm, nextFee int64) {\n\tfeeBps = nextFee\n}\n\n// SetAdmin performs a single-step admin overwrite without Propose/Accept (GNO-07).\nfunc SetAdmin(cur realm, next address) {\n\tif unsafe.OriginCaller() != admin {\n\t\tpanic(\"not admin\")\n\t}\n\tadmin = next\n}\n\n// Withdraw violates Checks-Effects-Interactions: sends coins BEFORE updating balance (GNO-03)\n// and subtracts user-supplied amount without positive bounds check (GNO-06).\nfunc Withdraw(cur realm, amount int64, to address) {\n\tcaller := cur.Previous().Address()\n\tcurBal := BalanceOf(caller)\n\tb := banker.NewBanker(banker.BankerTypeRealmSend, cur)\n\tb.SendCoins(cur.Address(), to, chain.Coins{chain.NewCoin(\"ugnot\", amount)})\n\tbalances.Set(caller.String(), curBal-amount)\n\ttotalDep -= amount\n}\n\n// SharePrice divides and multiplies user-supplied integers without zero or overflow guards (GNO-06).\nfunc SharePrice(assets int64, shares int64) int64 {\n\treturn (assets * 10000) / shares\n}\n\n// BalanceOf returns a user's recorded vault balance.\nfunc BalanceOf(addr address) int64 {\n\traw := balances.Get(addr.String())\n\tif raw == nil {\n\t\treturn 0\n\t}\n\tv, _ := raw.(int64)\n\treturn v\n}\n\n// FeeBps returns the current protocol fee in basis points.\nfunc FeeBps() int64 {\n\treturn feeBps\n}\n\n// Render iterates the entire AVL tree unbounded (GNO-04) and interpolates raw user notes (GNO-08).\nfunc Render(path string) string {\n\tvar sb strings.Builder\n\tsb.WriteString(ufmt.Sprintf(\"# Vulnerable Vault (%s)\\n\\n\", path))\n\tnotes.Iterate(\"\", \"\", func(k string, v any) bool {\n\t\tsb.WriteString(ufmt.Sprintf(\"- %s: %v\\n\", k, v))\n\t\treturn false\n\t})\n\treturn sb.String()\n}\n"
+      }
+    },
+    "hardened_vault": {
+      "id": "hardened_vault",
+      "label": "Hardened Vault (VERIFIED)",
+      "dir": "examples/hardened_vault",
+      "onyx_tx_hash": "tgDiIQnA+s0piiDLmv/43oFpGnAFlDsusukdXFtWHJY=",
+      "onyx_block_height": 1713970,
+      "scan": {
+        "tool": "CrossCheck",
+        "version": "0.9.0",
+        "target": "examples/hardened_vault",
+        "package_path": "gno.land/r/demo/hardened_vault",
+        "score": 100,
+        "verdict": "VERIFIED",
+        "attestation_digest": "sha256:523a0abe30417d80a29905d284a3136241dc114eb38591918cb8757a475f9282",
+        "files": [
+          {
+            "file": "vault.gno",
+            "sha256": "8e3972a8d9b0276f352f544504bbeffc2e5452d223911ab869a1883c635b6875",
+            "lines": 181
+          }
+        ],
+        "summary": {
+          "critical": 0,
+          "high": 0,
+          "medium": 0,
+          "low": 0,
+          "total": 0
+        },
+        "findings": null,
+        "call_graph": [
+          {
+            "from": "init",
+            "to": "cur.Previous",
+            "kind": "auth_check",
+            "file": "vault.gno",
+            "line": 32,
+            "crossing": true
+          },
+          {
+            "from": "init",
+            "to": "cur.Previous().Address",
+            "kind": "auth_check",
+            "file": "vault.gno",
+            "line": 32,
+            "crossing": true
+          },
+          {
+            "from": "init",
+            "to": "owner",
+            "kind": "state_write",
+            "file": "vault.gno",
+            "line": 32,
+            "crossing": true
+          },
+          {
+            "from": "ProposeOwner",
+            "to": "cur.Previous",
+            "kind": "auth_check",
+            "file": "vault.gno",
+            "line": 53,
+            "crossing": true
+          },
+          {
+            "from": "ProposeOwner",
+            "to": "cur.Previous().Address",
+            "kind": "auth_check",
+            "file": "vault.gno",
+            "line": 53,
+            "crossing": true
+          },
+          {
+            "from": "ProposeOwner",
+            "to": "pendingOwner",
+            "kind": "state_write",
+            "file": "vault.gno",
+            "line": 58,
+            "crossing": true
+          },
+          {
+            "from": "AcceptOwnership",
+            "to": "cur.Previous",
+            "kind": "auth_check",
+            "file": "vault.gno",
+            "line": 63,
+            "crossing": true
+          },
+          {
+            "from": "AcceptOwnership",
+            "to": "cur.Previous().Address",
+            "kind": "auth_check",
+            "file": "vault.gno",
+            "line": 63,
+            "crossing": true
+          },
+          {
+            "from": "AcceptOwnership",
+            "to": "owner",
+            "kind": "state_write",
+            "file": "vault.gno",
+            "line": 67,
+            "crossing": true
+          },
+          {
+            "from": "AcceptOwnership",
+            "to": "pendingOwner",
+            "kind": "state_write",
+            "file": "vault.gno",
+            "line": 68,
+            "crossing": true
+          },
+          {
+            "from": "SetFee",
+            "to": "cur.Previous",
+            "kind": "auth_check",
+            "file": "vault.gno",
+            "line": 73,
+            "crossing": true
+          },
+          {
+            "from": "SetFee",
+            "to": "cur.Previous().Address",
+            "kind": "auth_check",
+            "file": "vault.gno",
+            "line": 73,
+            "crossing": true
+          },
+          {
+            "from": "SetFee",
+            "to": "feeBps",
+            "kind": "state_write",
+            "file": "vault.gno",
+            "line": 78,
+            "crossing": true
+          },
+          {
+            "from": "Deposit",
+            "to": "runtime.AssertOriginCall",
+            "kind": "auth_check",
+            "file": "vault.gno",
+            "line": 83,
+            "crossing": true
+          },
+          {
+            "from": "Deposit",
+            "to": "cur.Previous",
+            "kind": "auth_check",
+            "file": "vault.gno",
+            "line": 84,
+            "crossing": true
+          },
+          {
+            "from": "Deposit",
+            "to": "banker.NewBanker",
+            "kind": "banker",
+            "file": "vault.gno",
+            "line": 90,
+            "crossing": true
+          },
+          {
+            "from": "Deposit",
+            "to": "balances.Set",
+            "kind": "state_write",
+            "file": "vault.gno",
+            "line": 100,
+            "crossing": true
+          },
+          {
+            "from": "Deposit",
+            "to": "notes.Set",
+            "kind": "state_write",
+            "file": "vault.gno",
+            "line": 101,
+            "crossing": true
+          },
+          {
+            "from": "Deposit",
+            "to": "totalDep",
+            "kind": "state_write",
+            "file": "vault.gno",
+            "line": 102,
+            "crossing": true
+          },
+          {
+            "from": "Withdraw",
+            "to": "cur.Previous",
+            "kind": "auth_check",
+            "file": "vault.gno",
+            "line": 108,
+            "crossing": true
+          },
+          {
+            "from": "Withdraw",
+            "to": "cur.Previous().Address",
+            "kind": "auth_check",
+            "file": "vault.gno",
+            "line": 108,
+            "crossing": true
+          },
+          {
+            "from": "Withdraw",
+            "to": "balances.Set",
+            "kind": "state_write",
+            "file": "vault.gno",
+            "line": 121,
+            "crossing": true
+          },
+          {
+            "from": "Withdraw",
+            "to": "totalDep",
+            "kind": "state_write",
+            "file": "vault.gno",
+            "line": 122,
+            "crossing": true
+          },
+          {
+            "from": "Withdraw",
+            "to": "banker.NewBanker",
+            "kind": "banker",
+            "file": "vault.gno",
+            "line": 125,
+            "crossing": true
+          },
+          {
+            "from": "Withdraw",
+            "to": "b.SendCoins",
+            "kind": "banker",
+            "file": "vault.gno",
+            "line": 126,
+            "crossing": true
+          }
+        ]
+      },
+      "sarif": {
+        "$schema": "https://json.schemastore.org/sarif-2.1.0.json",
+        "runs": [
+          {
+            "properties": {
+              "attestationDigest": "sha256:523a0abe30417d80a29905d284a3136241dc114eb38591918cb8757a475f9282",
+              "packagePath": "gno.land/r/demo/hardened_vault",
+              "score": 100,
+              "verdict": "VERIFIED"
+            },
+            "results": [],
+            "tool": {
+              "driver": {
+                "informationUri": "https://github.com/alpharail-studio/crosscheck",
+                "name": "CrossCheck",
+                "rules": [
+                  {
+                    "fullDescription": {
+                      "text": "OriginCaller() reads tx.origin across the entire interrealm call chain, allowing a malicious intermediate realm to impersonate the signing EOA."
+                    },
+                    "help": {
+                      "text": "Replace OriginCaller() access control with cur.Previous().Address() on a threaded `cur realm` parameter (or pair tx-level checks with runtime.AssertOriginCall() and cur.Previous().IsUserCall())."
+                    },
+                    "id": "GNO-01",
+                    "name": "Confused-Deputy OriginCaller Authentication",
+                    "properties": {
+                      "category": "Interrealm Auth",
+                      "severity": "CRITICAL"
+                    },
+                    "shortDescription": {
+                      "text": "Confused-Deputy OriginCaller Authentication"
+                    }
+                  },
+                  {
+                    "fullDescription": {
+                      "text": "An exported crossing entrypoint mutates shared realm storage without asserting caller identity, ownership, or role authorization."
+                    },
+                    "help": {
+                      "text": "Verify cur.Previous().Address() against an owner/role registry (e.g., ownable.AssertOwnedBy) before mutating privileged realm state."
+                    },
+                    "id": "GNO-02",
+                    "name": "Unguarded State-Mutating Crossing Entrypoint",
+                    "properties": {
+                      "category": "Access Control",
+                      "severity": "CRITICAL"
+                    },
+                    "shortDescription": {
+                      "text": "Unguarded State-Mutating Crossing Entrypoint"
+                    }
+                  },
+                  {
+                    "fullDescription": {
+                      "text": "Realm state is mutated after an external cross(...) realm call or banker.SendCoins transfer, violating Checks-Effects-Interactions."
+                    },
+                    "help": {
+                      "text": "Apply all state updates (balances, nonces, flags) BEFORE calling external realms via cross(cur) or transferring coins with banker.SendCoins."
+                    },
+                    "id": "GNO-03",
+                    "name": "Cross-Realm Reentrancy / CEI Violation",
+                    "properties": {
+                      "category": "Reentrancy",
+                      "severity": "HIGH"
+                    },
+                    "shortDescription": {
+                      "text": "Cross-Realm Reentrancy / CEI Violation"
+                    }
+                  },
+                  {
+                    "fullDescription": {
+                      "text": "An exported realm function iterates an avl.Tree or growing slice without a page size / iteration cap, enabling state-growth DoS."
+                    },
+                    "help": {
+                      "text": "Enforce an explicit iteration cap or use gno.land/p/nt/avl/pager/v0 and return true from the Iterate callback once the cap is reached."
+                    },
+                    "id": "GNO-04",
+                    "name": "Unbounded AVL/Slice Iteration Gas-Bomb",
+                    "properties": {
+                      "category": "Denial of Service",
+                      "severity": "HIGH"
+                    },
+                    "shortDescription": {
+                      "text": "Unbounded AVL/Slice Iteration Gas-Bomb"
+                    }
+                  },
+                  {
+                    "fullDescription": {
+                      "text": "Unsafe OriginSend() payment handling, unvalidated SendCoins recipient/amount, or persisting a RealmSend banker in package state (irrevocable spending grant)."
+                    },
+                    "help": {
+                      "text": "Use banker.NewBanker(banker.BankerTypeOriginSend, cur) inside the function scope, validate recipient & positive amount, and pair OriginSend with runtime.AssertOriginCall()."
+                    },
+                    "id": "GNO-05",
+                    "name": "Banker Coin-Conservation & Capability Safety",
+                    "properties": {
+                      "category": "Asset Safety",
+                      "severity": "HIGH"
+                    },
+                    "shortDescription": {
+                      "text": "Banker Coin-Conservation & Capability Safety"
+                    }
+                  },
+                  {
+                    "fullDescription": {
+                      "text": "User-supplied int64/uint64 amounts are divided, multiplied, or subtracted without zero/bounds/overflow guards."
+                    },
+                    "help": {
+                      "text": "Validate amount > 0, check denominator != 0 before division, check amount <= balance before subtraction, and guard multiplications against int64 overflow."
+                    },
+                    "id": "GNO-06",
+                    "name": "Unchecked Integer Arithmetic / Division-by-Zero",
+                    "properties": {
+                      "category": "Arithmetic Safety",
+                      "severity": "MEDIUM"
+                    },
+                    "shortDescription": {
+                      "text": "Unchecked Integer Arithmetic / Division-by-Zero"
+                    }
+                  },
+                  {
+                    "fullDescription": {
+                      "text": "A hardcoded Bech32 address is embedded for admin privileges or ownership transfer lacks a two-step propose/accept handshake."
+                    },
+                    "help": {
+                      "text": "Initialize admin via init(cur realm) / constructor and implement a two-step ProposeOwner -> AcceptOwnership transfer pattern."
+                    },
+                    "id": "GNO-07",
+                    "name": "Hardcoded Admin Address or Single-Step Ownership Lock",
+                    "properties": {
+                      "category": "Governance",
+                      "severity": "MEDIUM"
+                    },
+                    "shortDescription": {
+                      "text": "Hardcoded Admin Address or Single-Step Ownership Lock"
+                    }
+                  },
+                  {
+                    "fullDescription": {
+                      "text": "Render(path string) interpolates user-controlled state or path strings into Markdown/HTML without sanitization."
+                    },
+                    "help": {
+                      "text": "Import gno.land/p/nt/markdown/sanitize/v0 and sanitize dynamic text with sanitize.InlineText / sanitize.TableCell / sanitize.HTMLEscape."
+                    },
+                    "id": "GNO-08",
+                    "name": "Unsanitized gnoweb Render Output (Markdown/SVG Injection)",
+                    "properties": {
+                      "category": "gnoweb Security",
+                      "severity": "LOW"
+                    },
+                    "shortDescription": {
+                      "text": "Unsanitized gnoweb Render Output (Markdown/SVG Injection)"
+                    }
+                  }
+                ],
+                "version": "0.9.0"
+              }
+            }
+          }
+        ],
+        "version": "2.1.0"
+      },
+      "fuzz": {
+        "target": "examples/hardened_vault",
+        "seed": 42,
+        "iterations": 250,
+        "invariants_checked": 6,
+        "passed": true,
+        "failures": null
+      },
+      "badge_svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"236\" height=\"28\" viewBox=\"0 0 236 28\" role=\"img\" aria-label=\"CrossCheck: VERIFIED 100/100\">\n  <rect width=\"98\" height=\"28\" rx=\"4\" fill=\"#0f172a\"/>\n  <rect x=\"94\" width=\"142\" height=\"28\" rx=\"4\" fill=\"#059669\"/>\n  <rect x=\"94\" width=\"6\" height=\"28\" fill=\"#059669\"/>\n  <text x=\"49\" y=\"18\" fill=\"#f8fafc\" font-family=\"ui-monospace,SFMono-Regular,Menlo,monospace\" font-size=\"11\" font-weight=\"700\" text-anchor=\"middle\">CrossCheck</text>\n  <text x=\"165\" y=\"18\" fill=\"#ffffff\" font-family=\"ui-monospace,SFMono-Regular,Menlo,monospace\" font-size=\"11\" font-weight=\"700\" text-anchor=\"middle\">VERIFIED 100/100</text>\n</svg>",
+      "sources": {
+        "vault.gno": "// Package vault is a Phase-3 hardened Gno.land vault reference implementation\n// passing all 8 CrossCheck security detectors with a 100/100 VERIFIED score.\npackage vault\n\nimport (\n\t\"chain\"\n\t\"chain/banker\"\n\t\"chain/runtime\"\n\t\"math\"\n\t\"strings\"\n\n\t\"gno.land/p/nt/avl/v0\"\n\t\"gno.land/p/nt/markdown/sanitize/v0\"\n\t\"gno.land/p/nt/ufmt/v0\"\n)\n\nconst (\n\tmaxFeeBps     int64 = 500\n\tmaxRenderRows       = 25\n)\n\nvar (\n\towner        address\n\tpendingOwner address\n\tfeeBps       int64 = 50\n\ttotalDep     int64\n\tbalances     = avl.NewTree()\n\tnotes        = avl.NewTree()\n)\n\nfunc init(cur realm) {\n\towner = cur.Previous().Address()\n}\n\nfunc assertOwner(caller address) {\n\tif caller != owner {\n\t\tpanic(\"vault: unauthorized caller\")\n\t}\n}\n\nfunc safeMul(a, b int64) int64 {\n\tif a == 0 || b == 0 {\n\t\treturn 0\n\t}\n\tif a > math.MaxInt64/b {\n\t\tpanic(\"vault: int64 multiplication overflow\")\n\t}\n\treturn a * b\n}\n\n// ProposeOwner starts a two-step ownership transfer (GNO-07 compliant).\nfunc ProposeOwner(cur realm, next address) {\n\tcaller := cur.Previous().Address()\n\tassertOwner(caller)\n\tif !next.IsValid() {\n\t\tpanic(\"vault: invalid next owner\")\n\t}\n\tpendingOwner = next\n}\n\n// AcceptOwnership completes the two-step ownership transfer.\nfunc AcceptOwnership(cur realm) {\n\tcaller := cur.Previous().Address()\n\tif pendingOwner == \"\" || caller != pendingOwner {\n\t\tpanic(\"vault: caller is not pending owner\")\n\t}\n\towner = pendingOwner\n\tpendingOwner = \"\"\n}\n\n// SetFee updates protocol fee strictly for the owner via cur.Previous().Address() (GNO-01 & GNO-02 compliant).\nfunc SetFee(cur realm, nextFee int64) {\n\tcaller := cur.Previous().Address()\n\tassertOwner(caller)\n\tif nextFee < 0 || nextFee > maxFeeBps {\n\t\tpanic(\"vault: fee out of bounds\")\n\t}\n\tfeeBps = nextFee\n}\n\n// Deposit credits ugnot using OriginSend guarded by runtime.AssertOriginCall() and cur.Previous().IsUserCall() (GNO-05 compliant).\nfunc Deposit(cur realm, note string) int64 {\n\truntime.AssertOriginCall()\n\tprevRealm := cur.Previous()\n\tif !prevRealm.IsUserCall() {\n\t\tpanic(\"vault: direct user call required\")\n\t}\n\tcaller := prevRealm.Address()\n\n\tob := banker.NewBanker(banker.BankerTypeOriginSend, cur)\n\tamt := ob.GetCoin(cur.Address(), \"ugnot\")\n\tif amt <= 0 {\n\t\tpanic(\"vault: deposit amount must be positive\")\n\t}\n\tcurBal := BalanceOf(caller)\n\tif curBal > math.MaxInt64-amt || totalDep > math.MaxInt64-amt {\n\t\tpanic(\"vault: balance overflow\")\n\t}\n\n\tbalances.Set(caller.String(), curBal+amt)\n\tnotes.Set(caller.String(), note)\n\ttotalDep += amt\n\treturn curBal + amt\n}\n\n// Withdraw strictly follows Checks-Effects-Interactions (GNO-03, GNO-05, GNO-06 compliant).\nfunc Withdraw(cur realm, amount int64, to address) {\n\tcaller := cur.Previous().Address()\n\tif !to.IsValid() || to == \"\" {\n\t\tpanic(\"vault: invalid recipient\")\n\t}\n\tif amount <= 0 {\n\t\tpanic(\"vault: amount must be positive\")\n\t}\n\tcurBal := BalanceOf(caller)\n\tif amount > curBal || amount > totalDep {\n\t\tpanic(\"vault: insufficient balance\")\n\t}\n\n\t// Effects BEFORE interaction (CEI)\n\tbalances.Set(caller.String(), curBal-amount)\n\ttotalDep -= amount\n\n\t// Scoped banker minted inside function (never persisted)\n\tb := banker.NewBanker(banker.BankerTypeRealmSend, cur)\n\tb.SendCoins(cur.Address(), to, chain.Coins{chain.NewCoin(\"ugnot\", amount)})\n}\n\n// SharePrice computes scaled share price with zero-denominator and overflow protection (GNO-06 compliant).\nfunc SharePrice(assets int64, shares int64) int64 {\n\tif assets < 0 || shares <= 0 {\n\t\tpanic(\"vault: invalid assets or zero shares\")\n\t}\n\treturn safeMul(assets, 10000) / shares\n}\n\n// BalanceOf returns a user's recorded vault balance.\nfunc BalanceOf(addr address) int64 {\n\traw := balances.Get(addr.String())\n\tif raw == nil {\n\t\treturn 0\n\t}\n\tv, _ := raw.(int64)\n\treturn v\n}\n\n// Owner returns the current vault owner.\nfunc Owner() address {\n\treturn owner\n}\n\n// FeeBps returns the protocol fee in basis points.\nfunc FeeBps() int64 {\n\treturn feeBps\n}\n\n// TotalDeposited returns the total recorded vault balance.\nfunc TotalDeposited() int64 {\n\treturn totalDep\n}\n\n// Render caps AVL iteration at maxRenderRows (GNO-04) and sanitizes all dynamic strings (GNO-08).\nfunc Render(path string) string {\n\tvar sb strings.Builder\n\tsb.WriteString(ufmt.Sprintf(\"# Hardened Vault (%s)\\n\\n\", sanitize.InlineText(path)))\n\tsb.WriteString(ufmt.Sprintf(\"- **Total Deposited:** `%d ugnot`\\n\", totalDep))\n\tsb.WriteString(ufmt.Sprintf(\"- **Fee:** `%d bps`\\n\\n\", feeBps))\n\n\trows := 0\n\tnotes.Iterate(\"\", \"\", func(k string, v any) bool {\n\t\tif rows >= maxRenderRows {\n\t\t\treturn true\n\t\t}\n\t\tnoteStr, _ := v.(string)\n\t\tsb.WriteString(ufmt.Sprintf(\"- `%s`: %s\\n\", sanitize.InlineText(k), sanitize.InlineText(noteStr)))\n\t\trows++\n\t\treturn false\n\t})\n\treturn sb.String()\n}\n"
+      }
+    },
+    "crosscheck_realm": {
+      "id": "crosscheck_realm",
+      "label": "CrossCheck Registry Realm (VERIFIED)",
+      "dir": "realm/crosscheck",
+      "onyx_tx_hash": "KurcEcrKX4F9VYMK8VW3Pf4qn5JpK4TXB7a+zXZUK2c=",
+      "onyx_block_height": 1713971,
+      "scan": {
+        "tool": "CrossCheck",
+        "version": "0.9.0",
+        "target": "realm/crosscheck",
+        "package_path": "gno.land/r/g19hmgm8zj0uyss4v5g98p2n9x8nu2epvldmqyp4/crosscheck",
+        "score": 100,
+        "verdict": "VERIFIED",
+        "attestation_digest": "sha256:18570adc207be5925439cb6b6ba941ca6210cec107ede8e916e520bb3e7ed6eb",
+        "files": [
+          {
+            "file": "badge.gno",
+            "sha256": "12bf45bfccfc30c99c29516ffca66d6cfa4e0720ea3b7f87349842d0b3f0587d",
+            "lines": 80
+          },
+          {
+            "file": "crosscheck.gno",
+            "sha256": "8828d7f25d9d30032098700b85e675b89e8dc0ca59302b702107147b3db3d17f",
+            "lines": 432
+          }
+        ],
+        "summary": {
+          "critical": 0,
+          "high": 0,
+          "medium": 0,
+          "low": 0,
+          "total": 0
+        },
+        "findings": null,
+        "call_graph": [
+          {
+            "from": "init",
+            "to": "cur.Previous",
+            "kind": "auth_check",
+            "file": "crosscheck.gno",
+            "line": 64,
+            "crossing": true
+          },
+          {
+            "from": "init",
+            "to": "cur.Previous().Address",
+            "kind": "auth_check",
+            "file": "crosscheck.gno",
+            "line": 64,
+            "crossing": true
+          },
+          {
+            "from": "init",
+            "to": "owner",
+            "kind": "state_write",
+            "file": "crosscheck.gno",
+            "line": 64,
+            "crossing": true
+          },
+          {
+            "from": "init",
+            "to": "auditors.Set",
+            "kind": "state_write",
+            "file": "crosscheck.gno",
+            "line": 65,
+            "crossing": true
+          },
+          {
+            "from": "ProposeOwner",
+            "to": "cur.Previous",
+            "kind": "auth_check",
+            "file": "crosscheck.gno",
+            "line": 109,
+            "crossing": true
+          },
+          {
+            "from": "ProposeOwner",
+            "to": "cur.Previous().Address",
+            "kind": "auth_check",
+            "file": "crosscheck.gno",
+            "line": 109,
+            "crossing": true
+          },
+          {
+            "from": "ProposeOwner",
+            "to": "pendingOwner",
+            "kind": "state_write",
+            "file": "crosscheck.gno",
+            "line": 114,
+            "crossing": true
+          },
+          {
+            "from": "AcceptOwnership",
+            "to": "cur.Previous",
+            "kind": "auth_check",
+            "file": "crosscheck.gno",
+            "line": 120,
+            "crossing": true
+          },
+          {
+            "from": "AcceptOwnership",
+            "to": "cur.Previous().Address",
+            "kind": "auth_check",
+            "file": "crosscheck.gno",
+            "line": 120,
+            "crossing": true
+          },
+          {
+            "from": "AcceptOwnership",
+            "to": "owner",
+            "kind": "state_write",
+            "file": "crosscheck.gno",
+            "line": 125,
+            "crossing": true
+          },
+          {
+            "from": "AcceptOwnership",
+            "to": "pendingOwner",
+            "kind": "state_write",
+            "file": "crosscheck.gno",
+            "line": 126,
+            "crossing": true
+          },
+          {
+            "from": "AcceptOwnership",
+            "to": "auditors.Set",
+            "kind": "state_write",
+            "file": "crosscheck.gno",
+            "line": 127,
+            "crossing": true
+          },
+          {
+            "from": "AuthorizeAuditor",
+            "to": "cur.Previous",
+            "kind": "auth_check",
+            "file": "crosscheck.gno",
+            "line": 133,
+            "crossing": true
+          },
+          {
+            "from": "AuthorizeAuditor",
+            "to": "cur.Previous().Address",
+            "kind": "auth_check",
+            "file": "crosscheck.gno",
+            "line": 133,
+            "crossing": true
+          },
+          {
+            "from": "AuthorizeAuditor",
+            "to": "auditors.Set",
+            "kind": "state_write",
+            "file": "crosscheck.gno",
+            "line": 138,
+            "crossing": true
+          },
+          {
+            "from": "RegisterAudit",
+            "to": "cur.Previous",
+            "kind": "auth_check",
+            "file": "crosscheck.gno",
+            "line": 171,
+            "crossing": true
+          },
+          {
+            "from": "RegisterAudit",
+            "to": "cur.Previous().Address",
+            "kind": "auth_check",
+            "file": "crosscheck.gno",
+            "line": 171,
+            "crossing": true
+          },
+          {
+            "from": "RegisterAudit",
+            "to": "records.Set",
+            "kind": "state_write",
+            "file": "crosscheck.gno",
+            "line": 210,
+            "crossing": true
+          },
+          {
+            "from": "ChallengeAudit",
+            "to": "cur.Previous",
+            "kind": "auth_check",
+            "file": "crosscheck.gno",
+            "line": 222,
+            "crossing": true
+          },
+          {
+            "from": "ChallengeAudit",
+            "to": "cur.Previous().Address",
+            "kind": "auth_check",
+            "file": "crosscheck.gno",
+            "line": 222,
+            "crossing": true
+          },
+          {
+            "from": "ChallengeAudit",
+            "to": "records.Set",
+            "kind": "state_write",
+            "file": "crosscheck.gno",
+            "line": 241,
+            "crossing": true
+          },
+          {
+            "from": "ChallengeAudit",
+            "to": "challenges.Set",
+            "kind": "state_write",
+            "file": "crosscheck.gno",
+            "line": 251,
+            "crossing": true
+          },
+          {
+            "from": "ResolveChallenge",
+            "to": "cur.Previous",
+            "kind": "auth_check",
+            "file": "crosscheck.gno",
+            "line": 264,
+            "crossing": true
+          },
+          {
+            "from": "ResolveChallenge",
+            "to": "cur.Previous().Address",
+            "kind": "auth_check",
+            "file": "crosscheck.gno",
+            "line": 264,
+            "crossing": true
+          },
+          {
+            "from": "ResolveChallenge",
+            "to": "challenges.Set",
+            "kind": "state_write",
+            "file": "crosscheck.gno",
+            "line": 281,
+            "crossing": true
+          },
+          {
+            "from": "ResolveChallenge",
+            "to": "records.Set",
+            "kind": "state_write",
+            "file": "crosscheck.gno",
+            "line": 291,
+            "crossing": true
+          }
+        ]
+      },
+      "sarif": {
+        "$schema": "https://json.schemastore.org/sarif-2.1.0.json",
+        "runs": [
+          {
+            "properties": {
+              "attestationDigest": "sha256:18570adc207be5925439cb6b6ba941ca6210cec107ede8e916e520bb3e7ed6eb",
+              "packagePath": "gno.land/r/g19hmgm8zj0uyss4v5g98p2n9x8nu2epvldmqyp4/crosscheck",
+              "score": 100,
+              "verdict": "VERIFIED"
+            },
+            "results": [],
+            "tool": {
+              "driver": {
+                "informationUri": "https://github.com/alpharail-studio/crosscheck",
+                "name": "CrossCheck",
+                "rules": [
+                  {
+                    "fullDescription": {
+                      "text": "OriginCaller() reads tx.origin across the entire interrealm call chain, allowing a malicious intermediate realm to impersonate the signing EOA."
+                    },
+                    "help": {
+                      "text": "Replace OriginCaller() access control with cur.Previous().Address() on a threaded `cur realm` parameter (or pair tx-level checks with runtime.AssertOriginCall() and cur.Previous().IsUserCall())."
+                    },
+                    "id": "GNO-01",
+                    "name": "Confused-Deputy OriginCaller Authentication",
+                    "properties": {
+                      "category": "Interrealm Auth",
+                      "severity": "CRITICAL"
+                    },
+                    "shortDescription": {
+                      "text": "Confused-Deputy OriginCaller Authentication"
+                    }
+                  },
+                  {
+                    "fullDescription": {
+                      "text": "An exported crossing entrypoint mutates shared realm storage without asserting caller identity, ownership, or role authorization."
+                    },
+                    "help": {
+                      "text": "Verify cur.Previous().Address() against an owner/role registry (e.g., ownable.AssertOwnedBy) before mutating privileged realm state."
+                    },
+                    "id": "GNO-02",
+                    "name": "Unguarded State-Mutating Crossing Entrypoint",
+                    "properties": {
+                      "category": "Access Control",
+                      "severity": "CRITICAL"
+                    },
+                    "shortDescription": {
+                      "text": "Unguarded State-Mutating Crossing Entrypoint"
+                    }
+                  },
+                  {
+                    "fullDescription": {
+                      "text": "Realm state is mutated after an external cross(...) realm call or banker.SendCoins transfer, violating Checks-Effects-Interactions."
+                    },
+                    "help": {
+                      "text": "Apply all state updates (balances, nonces, flags) BEFORE calling external realms via cross(cur) or transferring coins with banker.SendCoins."
+                    },
+                    "id": "GNO-03",
+                    "name": "Cross-Realm Reentrancy / CEI Violation",
+                    "properties": {
+                      "category": "Reentrancy",
+                      "severity": "HIGH"
+                    },
+                    "shortDescription": {
+                      "text": "Cross-Realm Reentrancy / CEI Violation"
+                    }
+                  },
+                  {
+                    "fullDescription": {
+                      "text": "An exported realm function iterates an avl.Tree or growing slice without a page size / iteration cap, enabling state-growth DoS."
+                    },
+                    "help": {
+                      "text": "Enforce an explicit iteration cap or use gno.land/p/nt/avl/pager/v0 and return true from the Iterate callback once the cap is reached."
+                    },
+                    "id": "GNO-04",
+                    "name": "Unbounded AVL/Slice Iteration Gas-Bomb",
+                    "properties": {
+                      "category": "Denial of Service",
+                      "severity": "HIGH"
+                    },
+                    "shortDescription": {
+                      "text": "Unbounded AVL/Slice Iteration Gas-Bomb"
+                    }
+                  },
+                  {
+                    "fullDescription": {
+                      "text": "Unsafe OriginSend() payment handling, unvalidated SendCoins recipient/amount, or persisting a RealmSend banker in package state (irrevocable spending grant)."
+                    },
+                    "help": {
+                      "text": "Use banker.NewBanker(banker.BankerTypeOriginSend, cur) inside the function scope, validate recipient & positive amount, and pair OriginSend with runtime.AssertOriginCall()."
+                    },
+                    "id": "GNO-05",
+                    "name": "Banker Coin-Conservation & Capability Safety",
+                    "properties": {
+                      "category": "Asset Safety",
+                      "severity": "HIGH"
+                    },
+                    "shortDescription": {
+                      "text": "Banker Coin-Conservation & Capability Safety"
+                    }
+                  },
+                  {
+                    "fullDescription": {
+                      "text": "User-supplied int64/uint64 amounts are divided, multiplied, or subtracted without zero/bounds/overflow guards."
+                    },
+                    "help": {
+                      "text": "Validate amount > 0, check denominator != 0 before division, check amount <= balance before subtraction, and guard multiplications against int64 overflow."
+                    },
+                    "id": "GNO-06",
+                    "name": "Unchecked Integer Arithmetic / Division-by-Zero",
+                    "properties": {
+                      "category": "Arithmetic Safety",
+                      "severity": "MEDIUM"
+                    },
+                    "shortDescription": {
+                      "text": "Unchecked Integer Arithmetic / Division-by-Zero"
+                    }
+                  },
+                  {
+                    "fullDescription": {
+                      "text": "A hardcoded Bech32 address is embedded for admin privileges or ownership transfer lacks a two-step propose/accept handshake."
+                    },
+                    "help": {
+                      "text": "Initialize admin via init(cur realm) / constructor and implement a two-step ProposeOwner -> AcceptOwnership transfer pattern."
+                    },
+                    "id": "GNO-07",
+                    "name": "Hardcoded Admin Address or Single-Step Ownership Lock",
+                    "properties": {
+                      "category": "Governance",
+                      "severity": "MEDIUM"
+                    },
+                    "shortDescription": {
+                      "text": "Hardcoded Admin Address or Single-Step Ownership Lock"
+                    }
+                  },
+                  {
+                    "fullDescription": {
+                      "text": "Render(path string) interpolates user-controlled state or path strings into Markdown/HTML without sanitization."
+                    },
+                    "help": {
+                      "text": "Import gno.land/p/nt/markdown/sanitize/v0 and sanitize dynamic text with sanitize.InlineText / sanitize.TableCell / sanitize.HTMLEscape."
+                    },
+                    "id": "GNO-08",
+                    "name": "Unsanitized gnoweb Render Output (Markdown/SVG Injection)",
+                    "properties": {
+                      "category": "gnoweb Security",
+                      "severity": "LOW"
+                    },
+                    "shortDescription": {
+                      "text": "Unsanitized gnoweb Render Output (Markdown/SVG Injection)"
+                    }
+                  }
+                ],
+                "version": "0.9.0"
+              }
+            }
+          }
+        ],
+        "version": "2.1.0"
+      },
+      "fuzz": {
+        "target": "realm/crosscheck",
+        "seed": 42,
+        "iterations": 250,
+        "invariants_checked": 6,
+        "passed": true,
+        "failures": null
+      },
+      "badge_svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"236\" height=\"28\" viewBox=\"0 0 236 28\" role=\"img\" aria-label=\"CrossCheck: VERIFIED 100/100\">\n  <rect width=\"98\" height=\"28\" rx=\"4\" fill=\"#0f172a\"/>\n  <rect x=\"94\" width=\"142\" height=\"28\" rx=\"4\" fill=\"#059669\"/>\n  <rect x=\"94\" width=\"6\" height=\"28\" fill=\"#059669\"/>\n  <text x=\"49\" y=\"18\" fill=\"#f8fafc\" font-family=\"ui-monospace,SFMono-Regular,Menlo,monospace\" font-size=\"11\" font-weight=\"700\" text-anchor=\"middle\">CrossCheck</text>\n  <text x=\"165\" y=\"18\" fill=\"#ffffff\" font-family=\"ui-monospace,SFMono-Regular,Menlo,monospace\" font-size=\"11\" font-weight=\"700\" text-anchor=\"middle\">VERIFIED 100/100</text>\n</svg>",
+      "sources": {
+        "badge.gno": "package crosscheck\n\nimport (\n\t\"gno.land/p/nt/markdown/sanitize/v0\"\n\t\"gno.land/p/nt/svg/v0\"\n\t\"gno.land/p/nt/ufmt/v0\"\n)\n\nconst (\n\tStatusVerified = \"VERIFIED\"\n\tStatusWarn     = \"WARN\"\n\tStatusDisputed = \"DISPUTED\"\n\tStatusBlock    = \"BLOCK\"\n\tStatusUnknown  = \"UNAUDITED\"\n)\n\nfunc badgeColor(status string) string {\n\tswitch status {\n\tcase StatusVerified:\n\t\treturn \"#059669\"\n\tcase StatusWarn:\n\t\treturn \"#d97706\"\n\tcase StatusDisputed:\n\t\treturn \"#7c3aed\"\n\tcase StatusBlock:\n\t\treturn \"#dc2626\"\n\tdefault:\n\t\treturn \"#475569\"\n\t}\n}\n\nfunc buildBadgeCanvas(status string, score int) *svg.Canvas {\n\tcleanStatus := sanitize.HTMLEscape(status)\n\tlabel := cleanStatus\n\tif status != StatusUnknown {\n\t\tlabel = ufmt.Sprintf(\"%s %d/100\", cleanStatus, score)\n\t}\n\n\tcanvas := svg.NewCanvas(244, 28)\n\tcanvas.WithViewBox(0, 0, 244, 28)\n\tcanvas.AddStyle(\"text.label\", \"font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11px; font-weight: 700; text-anchor: middle;\")\n\n\tleftBg := svg.NewRectangle(0, 0, 100, 28, \"#0f172a\")\n\tleftBg.RX = 4\n\tleftBg.RY = 4\n\n\tcolor := badgeColor(status)\n\trightBg := svg.NewRectangle(96, 0, 148, 28, color)\n\trightBg.RX = 4\n\trightBg.RY = 4\n\n\tseam := svg.NewRectangle(96, 0, 6, 28, color)\n\n\tleftText := svg.NewText(49, 18, \"CrossCheck\", \"#f8fafc\").WithClass(\"label\")\n\trightText := svg.NewText(170, 18, label, \"#ffffff\").WithClass(\"label\")\n\n\tcanvas.Append(leftBg, rightBg, seam, leftText, rightText)\n\treturn canvas\n}\n\n// GetBadgeSVG returns raw SVG markup for a realm's current CrossCheck status.\nfunc GetBadgeSVG(targetPkg string) string {\n\trec := GetRecord(targetPkg)\n\tif rec == nil {\n\t\treturn buildBadgeCanvas(StatusUnknown, 0).String()\n\t}\n\treturn buildBadgeCanvas(rec.Status, rec.Score).String()\n}\n\n// GetBadgeMarkdown returns a gnoweb-compatible inline data-URI Markdown badge\n// that any Gno realm can embed directly inside its Render(path) output.\nfunc GetBadgeMarkdown(targetPkg string) string {\n\trec := GetRecord(targetPkg)\n\tif rec == nil {\n\t\treturn buildBadgeCanvas(StatusUnknown, 0).Render(\"CrossCheck UNAUDITED\")\n\t}\n\talt := ufmt.Sprintf(\"CrossCheck %s %d/100\", sanitize.InlineText(rec.Status), rec.Score)\n\treturn buildBadgeCanvas(rec.Status, rec.Score).Render(alt)\n}\n",
+        "crosscheck.gno": "package crosscheck\n\nimport (\n\t\"chain\"\n\t\"chain/runtime\"\n\t\"strings\"\n\n\t\"gno.land/p/nt/avl/v0\"\n\t\"gno.land/p/nt/markdown/sanitize/v0\"\n\t\"gno.land/p/nt/ufmt/v0\"\n)\n\nconst (\n\tEventAuditRegistered   = \"AuditRegistered\"\n\tEventAuditChallenged   = \"AuditChallenged\"\n\tEventChallengeResolved = \"ChallengeResolved\"\n\tEventAuditorUpdated    = \"AuditorUpdated\"\n\tEventOwnerProposed     = \"OwnerProposed\"\n\tEventOwnerAccepted     = \"OwnerAccepted\"\n\n\tmaxRenderRows = 25\n)\n\n// AuditRecord stores an on-chain Interrealm Phase-3 security attestation.\ntype AuditRecord struct {\n\tTargetPkg      string\n\tDigest         string\n\tScore          int\n\tStatus         string\n\tPreviousStatus string\n\tCritical       int\n\tHigh           int\n\tMedium         int\n\tLow            int\n\tSummary        string\n\tAuditor        address\n\tHeight         int64\n\tRevision       int\n\tChallengeOpen  bool\n}\n\n// Challenge stores an active or resolved community counterexample dispute.\ntype Challenge struct {\n\tTargetPkg      string\n\tChallenger     address\n\tRuleID         string\n\tEvidence       string\n\tOpenedAtHeight int64\n\tResolved       bool\n\tUpheld         bool\n\tResolutionNote string\n\tResolvedBy     address\n}\n\nvar (\n\towner        address\n\tpendingOwner address\n\tauditors     = avl.NewTree() // addr.String() -> bool\n\trecords      = avl.NewTree() // targetPkg -> *AuditRecord\n\tchallenges   = avl.NewTree() // targetPkg -> *Challenge\n)\n\nfunc init(cur realm) {\n\towner = cur.Previous().Address()\n\tauditors.Set(owner.String(), true)\n}\n\nfunc assertOwner(caller address) {\n\tif caller != owner {\n\t\tpanic(\"crosscheck: caller is not registry owner\")\n\t}\n}\n\nfunc assertAuthorizedAuditor(caller address) {\n\tif caller == owner {\n\t\treturn\n\t}\n\traw := auditors.Get(caller.String())\n\tif raw == nil {\n\t\tpanic(\"crosscheck: caller is not an authorized auditor\")\n\t}\n\tif active, ok := raw.(bool); !ok || !active {\n\t\tpanic(\"crosscheck: auditor authorization revoked\")\n\t}\n}\n\nfunc computeVerdict(score, critical, high, medium int) string {\n\tif critical > 0 || score < 60 {\n\t\treturn StatusBlock\n\t}\n\tif high > 0 || medium > 0 || score < 90 {\n\t\treturn StatusWarn\n\t}\n\treturn StatusVerified\n}\n\n// Owner returns the current registry owner address.\nfunc Owner() address {\n\treturn owner\n}\n\n// PendingOwner returns the proposed next owner awaiting acceptance.\nfunc PendingOwner() address {\n\treturn pendingOwner\n}\n\n// ProposeOwner initiates a two-step ownership transfer.\nfunc ProposeOwner(cur realm, next address) {\n\tcaller := cur.Previous().Address()\n\tassertOwner(caller)\n\tif !next.IsValid() {\n\t\tpanic(\"crosscheck: invalid next owner address\")\n\t}\n\tpendingOwner = next\n\tchain.Emit(EventOwnerProposed, \"owner\", caller.String(), \"pending\", next.String())\n}\n\n// AcceptOwnership completes the two-step ownership transfer by the proposed owner.\nfunc AcceptOwnership(cur realm) {\n\tcaller := cur.Previous().Address()\n\tif pendingOwner == \"\" || caller != pendingOwner {\n\t\tpanic(\"crosscheck: caller is not pending owner\")\n\t}\n\tprev := owner\n\towner = pendingOwner\n\tpendingOwner = \"\"\n\tauditors.Set(owner.String(), true)\n\tchain.Emit(EventOwnerAccepted, \"previous\", prev.String(), \"owner\", owner.String())\n}\n\n// AuthorizeAuditor grants or revokes audit-registration rights for an address.\nfunc AuthorizeAuditor(cur realm, auditor address, active bool) {\n\tcaller := cur.Previous().Address()\n\tassertOwner(caller)\n\tif !auditor.IsValid() {\n\t\tpanic(\"crosscheck: invalid auditor address\")\n\t}\n\tauditors.Set(auditor.String(), active)\n\tstate := \"revoked\"\n\tif active {\n\t\tstate = \"active\"\n\t}\n\tchain.Emit(EventAuditorUpdated, \"auditor\", auditor.String(), \"state\", state)\n}\n\n// IsAuthorizedAuditor reports whether addr may submit or resolve audits.\nfunc IsAuthorizedAuditor(addr address) bool {\n\tif addr == owner {\n\t\treturn true\n\t}\n\traw := auditors.Get(addr.String())\n\tif raw == nil {\n\t\treturn false\n\t}\n\tactive, ok := raw.(bool)\n\treturn ok && active\n}\n\n// RegisterAudit publishes or updates a deterministic CrossCheck security attestation on-chain.\nfunc RegisterAudit(\n\tcur realm,\n\ttargetPkg string,\n\tdigest string,\n\tscore int,\n\tcritical int,\n\thigh int,\n\tmedium int,\n\tlow int,\n\tsummary string,\n) {\n\tcaller := cur.Previous().Address()\n\tassertAuthorizedAuditor(caller)\n\n\ttargetPkg = strings.TrimSpace(targetPkg)\n\tif targetPkg == \"\" || !strings.HasPrefix(targetPkg, \"gno.land/\") {\n\t\tpanic(\"crosscheck: targetPkg must start with gno.land/\")\n\t}\n\tif !strings.HasPrefix(digest, \"sha256:\") || len(digest) < 15 {\n\t\tpanic(\"crosscheck: digest must be a sha256:<hex> attestation hash\")\n\t}\n\tif score < 0 || score > 100 {\n\t\tpanic(\"crosscheck: score must be between 0 and 100\")\n\t}\n\tif critical < 0 || high < 0 || medium < 0 || low < 0 {\n\t\tpanic(\"crosscheck: finding counts must be non-negative\")\n\t}\n\n\trev := 1\n\tif prev := GetRecord(targetPkg); prev != nil {\n\t\trev = prev.Revision + 1\n\t}\n\n\tstatus := computeVerdict(score, critical, high, medium)\n\trec := &AuditRecord{\n\t\tTargetPkg:      targetPkg,\n\t\tDigest:         digest,\n\t\tScore:          score,\n\t\tStatus:         status,\n\t\tPreviousStatus: status,\n\t\tCritical:       critical,\n\t\tHigh:           high,\n\t\tMedium:         medium,\n\t\tLow:            low,\n\t\tSummary:        strings.TrimSpace(summary),\n\t\tAuditor:        caller,\n\t\tHeight:         runtime.ChainHeight(),\n\t\tRevision:       rev,\n\t\tChallengeOpen:  false,\n\t}\n\trecords.Set(targetPkg, rec)\n\tchain.Emit(\n\t\tEventAuditRegistered,\n\t\t\"pkg\", targetPkg,\n\t\t\"status\", status,\n\t\t\"score\", ufmt.Sprintf(\"%d\", score),\n\t\t\"digest\", digest,\n\t)\n}\n\n// ChallengeAudit allows any user or realm to submit a counterexample disputing an audited realm.\nfunc ChallengeAudit(cur realm, targetPkg, ruleID, evidence string) {\n\tcaller := cur.Previous().Address()\n\ttargetPkg = strings.TrimSpace(targetPkg)\n\truleID = strings.TrimSpace(ruleID)\n\tevidence = strings.TrimSpace(evidence)\n\n\trec := GetRecord(targetPkg)\n\tif rec == nil {\n\t\tpanic(\"crosscheck: cannot challenge unaudited package\")\n\t}\n\tif rec.ChallengeOpen {\n\t\tpanic(\"crosscheck: an active challenge is already open for this package\")\n\t}\n\tif ruleID == \"\" || evidence == \"\" {\n\t\tpanic(\"crosscheck: ruleID and evidence are required\")\n\t}\n\n\trec.PreviousStatus = rec.Status\n\trec.Status = StatusDisputed\n\trec.ChallengeOpen = true\n\trecords.Set(targetPkg, rec)\n\n\tch := &Challenge{\n\t\tTargetPkg:      targetPkg,\n\t\tChallenger:     caller,\n\t\tRuleID:         ruleID,\n\t\tEvidence:       evidence,\n\t\tOpenedAtHeight: runtime.ChainHeight(),\n\t\tResolved:       false,\n\t}\n\tchallenges.Set(targetPkg, ch)\n\n\tchain.Emit(\n\t\tEventAuditChallenged,\n\t\t\"pkg\", targetPkg,\n\t\t\"challenger\", caller.String(),\n\t\t\"rule\", ruleID,\n\t)\n}\n\n// ResolveChallenge closes an open challenge: upheld disputes downgrade the realm to BLOCK;\n// dismissed disputes restore its prior certification status.\nfunc ResolveChallenge(cur realm, targetPkg string, upheld bool, resolutionNote string) {\n\tcaller := cur.Previous().Address()\n\tassertAuthorizedAuditor(caller)\n\n\ttargetPkg = strings.TrimSpace(targetPkg)\n\trec := GetRecord(targetPkg)\n\tif rec == nil || !rec.ChallengeOpen {\n\t\tpanic(\"crosscheck: no active challenge for package\")\n\t}\n\tch := GetChallenge(targetPkg)\n\tif ch == nil {\n\t\tpanic(\"crosscheck: challenge record missing\")\n\t}\n\n\tch.Resolved = true\n\tch.Upheld = upheld\n\tch.ResolutionNote = strings.TrimSpace(resolutionNote)\n\tch.ResolvedBy = caller\n\tchallenges.Set(targetPkg, ch)\n\n\trec.ChallengeOpen = false\n\tif upheld {\n\t\trec.Status = StatusBlock\n\t\trec.Score = 0\n\t\trec.Critical++\n\t} else {\n\t\trec.Status = rec.PreviousStatus\n\t}\n\trecords.Set(targetPkg, rec)\n\n\toutcome := \"dismissed\"\n\tif upheld {\n\t\toutcome = \"upheld\"\n\t}\n\tchain.Emit(\n\t\tEventChallengeResolved,\n\t\t\"pkg\", targetPkg,\n\t\t\"outcome\", outcome,\n\t\t\"status\", rec.Status,\n\t)\n}\n\n// GetRecord returns the latest on-chain AuditRecord for targetPkg, or nil if unaudited.\nfunc GetRecord(targetPkg string) *AuditRecord {\n\traw := records.Get(strings.TrimSpace(targetPkg))\n\tif raw == nil {\n\t\treturn nil\n\t}\n\trec, _ := raw.(*AuditRecord)\n\treturn rec\n}\n\n// GetChallenge returns the latest Challenge for targetPkg, or nil if none exists.\nfunc GetChallenge(targetPkg string) *Challenge {\n\traw := challenges.Get(strings.TrimSpace(targetPkg))\n\tif raw == nil {\n\t\treturn nil\n\t}\n\tch, _ := raw.(*Challenge)\n\treturn ch\n}\n\n// TotalAudits returns the number of realms registered in the CrossCheck ledger.\nfunc TotalAudits() int {\n\treturn records.Size()\n}\n\n// Render displays the CrossCheck gnoweb ledger, single-realm audit report, or embeddable SVG trust badge.\nfunc Render(path string) string {\n\tcleanPath := strings.TrimSpace(path)\n\tif strings.HasPrefix(cleanPath, \"badge/\") {\n\t\ttarget := strings.TrimPrefix(cleanPath, \"badge/\")\n\t\treturn renderBadgePage(target)\n\t}\n\tif strings.HasPrefix(cleanPath, \"audit/\") {\n\t\ttarget := strings.TrimPrefix(cleanPath, \"audit/\")\n\t\treturn renderAuditDetail(target)\n\t}\n\treturn renderHome()\n}\n\nfunc renderHome() string {\n\tvar sb strings.Builder\n\tsb.WriteString(\"# CrossCheck \u2014 Gno Interrealm Phase-3 Security Registry\\n\\n\")\n\tsb.WriteString(\"On-chain attestation ledger, community challenge protocol, and embeddable `gnoweb` SVG trust badges for Gno.land realms.\\n\\n\")\n\tsb.WriteString(ufmt.Sprintf(\"- **Registry Owner:** `%s`\\n\", sanitize.InlineText(owner.String())))\n\tsb.WriteString(ufmt.Sprintf(\"- **Audited Realms:** `%d`\\n\", records.Size()))\n\tsb.WriteString(ufmt.Sprintf(\"- **Page Cap:** `%d` rows per render (bounded AVL iteration)\\n\\n\", maxRenderRows))\n\n\tif records.Size() == 0 {\n\t\tsb.WriteString(\"_No audit attestations registered yet. Run `crosscheck scan <dir>` and call `RegisterAudit`._\\n\")\n\t\treturn sb.String()\n\t}\n\n\tsb.WriteString(\"## Certified Realms\\n\\n\")\n\tsb.WriteString(\"| Realm Package | Trust Badge | Score | Findings (C/H/M/L) | Rev |\\n\")\n\tsb.WriteString(\"| :--- | :--- | :---: | :---: | :---: |\\n\")\n\n\tcount := 0\n\trecords.Iterate(\"\", \"\", func(key string, val any) bool {\n\t\tif count >= maxRenderRows {\n\t\t\treturn true\n\t\t}\n\t\trec, ok := val.(*AuditRecord)\n\t\tif !ok {\n\t\t\treturn false\n\t\t}\n\t\tpkgCell := sanitize.TableCell(rec.TargetPkg)\n\t\tbadge := GetBadgeMarkdown(rec.TargetPkg)\n\t\tsb.WriteString(ufmt.Sprintf(\"| `%s` | %s | **%d/100** | %d/%d/%d/%d | v%d |\\n\",\n\t\t\tpkgCell, badge, rec.Score, rec.Critical, rec.High, rec.Medium, rec.Low, rec.Revision))\n\t\tcount++\n\t\treturn false\n\t})\n\n\tsb.WriteString(\"\\n---\\n\")\n\tsb.WriteString(\"Embed any realm's live trust badge via `crosscheck.GetBadgeMarkdown(\\\"gno.land/r/...\\\")` or browse `:audit/<pkgPath>` and `:badge/<pkgPath>`.\\n\")\n\treturn sb.String()\n}\n\nfunc renderBadgePage(targetPkg string) string {\n\tsafePkg := sanitize.InlineText(targetPkg)\n\tbadge := GetBadgeMarkdown(targetPkg)\n\tvar sb strings.Builder\n\tsb.WriteString(ufmt.Sprintf(\"# CrossCheck Trust Badge \u2014 `%s`\\n\\n\", safePkg))\n\tsb.WriteString(badge + \"\\n\\n\")\n\tsb.WriteString(\"### Embed inside any Gno Realm `Render()`\\n\\n\")\n\tsb.WriteString(ufmt.Sprintf(\"```go\\nimport \\\"gno.land/r/g19hmgm8zj0uyss4v5g98p2n9x8nu2epvldmqyp4/crosscheck\\\"\\n\\n// Inside Render(path string):\\ncrosscheck.GetBadgeMarkdown(\\\"%s\\\")\\n```\\n\", safePkg))\n\treturn sb.String()\n}\n\nfunc renderAuditDetail(targetPkg string) string {\n\tsafePkg := sanitize.InlineText(targetPkg)\n\trec := GetRecord(targetPkg)\n\tif rec == nil {\n\t\treturn ufmt.Sprintf(\"# Unaudited Realm: `%s`\\n\\n%s\\n\\nNo CrossCheck attestation has been submitted yet.\\n\",\n\t\t\tsafePkg, GetBadgeMarkdown(targetPkg))\n\t}\n\n\tvar sb strings.Builder\n\tsb.WriteString(ufmt.Sprintf(\"# Audit Report \u2014 `%s`\\n\\n\", sanitize.InlineText(rec.TargetPkg)))\n\tsb.WriteString(GetBadgeMarkdown(rec.TargetPkg) + \"\\n\\n\")\n\tsb.WriteString(ufmt.Sprintf(\"- **Status:** `%s`\\n\", sanitize.InlineText(rec.Status)))\n\tsb.WriteString(ufmt.Sprintf(\"- **Score:** `%d / 100`\\n\", rec.Score))\n\tsb.WriteString(ufmt.Sprintf(\"- **Attestation Digest:** `%s`\\n\", sanitize.InlineText(rec.Digest)))\n\tsb.WriteString(ufmt.Sprintf(\"- **Auditor:** `%s`\\n\", sanitize.InlineText(rec.Auditor.String())))\n\tsb.WriteString(ufmt.Sprintf(\"- **Findings:** `%d CRITICAL | %d HIGH | %d MEDIUM | %d LOW`\\n\", rec.Critical, rec.High, rec.Medium, rec.Low))\n\tsb.WriteString(ufmt.Sprintf(\"- **Block Height:** `%d` (Revision `v%d`)\\n\", rec.Height, rec.Revision))\n\tif rec.Summary != \"\" {\n\t\tsb.WriteString(ufmt.Sprintf(\"- **Summary:** %s\\n\", sanitize.InlineText(rec.Summary)))\n\t}\n\n\tif ch := GetChallenge(targetPkg); ch != nil {\n\t\tsb.WriteString(\"\\n## Community Challenge\\n\\n\")\n\t\tsb.WriteString(ufmt.Sprintf(\"- **Rule:** `%s`\\n\", sanitize.InlineText(ch.RuleID)))\n\t\tsb.WriteString(ufmt.Sprintf(\"- **Challenger:** `%s`\\n\", sanitize.InlineText(ch.Challenger.String())))\n\t\tsb.WriteString(ufmt.Sprintf(\"- **Evidence:** %s\\n\", sanitize.InlineText(ch.Evidence)))\n\t\tif ch.Resolved {\n\t\t\toutcome := \"DISMISSED\"\n\t\t\tif ch.Upheld {\n\t\t\t\toutcome = \"UPHELD (DOWNGRADED TO BLOCK)\"\n\t\t\t}\n\t\t\tsb.WriteString(ufmt.Sprintf(\"- **Resolution:** `%s` \u2014 %s\\n\", outcome, sanitize.InlineText(ch.ResolutionNote)))\n\t\t} else {\n\t\t\tsb.WriteString(\"- **Resolution:** `OPEN DISPUTE`\\n\")\n\t\t}\n\t}\n\treturn sb.String()\n}\n"
+      }
+    }
+  }
+}

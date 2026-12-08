@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CrossCheck — Gno.land Interrealm Phase-3 Security Verifier &amp; Explorer</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <div class="brand-mark">CC</div>
+        <div>
+          <div class="brand-title">CrossCheck v0.9.0</div>
+          <div class="brand-sub">Gno.land Interrealm Phase-3 Security Verifier, Stateful Fuzzer &amp; Trust Registry</div>
+        </div>
+      </div>
+      <div class="topbar-actions">
+        <div class="rpc-pill" id="rpc-pill" title="Live Tendermint2 JSON-RPC telemetry">
+          <span class="dot" id="rpc-dot"></span>
+          <span id="rpc-status-text">Connecting to onyx-1...</span>
+        </div>
+        <a class="btn" id="gnoweb-link" href="https://onyx.testnets.gno.land/r/g19hmgm8zj0uyss4v5g98p2n9x8nu2epvldmqyp4/crosscheck" target="_blank" rel="noopener">
+          Live gnoweb Realm &nearr;
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- Hero + 1-Click Judge Demo Switcher -->
+    <section class="hero">
+      <div class="panel">
+        <div class="eyebrow">1-Click Judge Demo Switcher</div>
+        <h1>Interrealm Phase-3 Security Attestation</h1>
+        <p class="lead">
+          Deterministic AST + call-graph analysis (<code>GNO-01..GNO-08</code>), stateful invariant fuzzing, SARIF 2.1.0 digest anchoring, and on-chain <code>gnoweb</code> SVG trust badges deployed live on <code>onyx-1</code>.
+        </p>
+        <div class="switcher-group" id="profile-switcher">
+          <button class="switch-btn active is-block" data-profile="vulnerable_vault">
+            <span>Vulnerable Vault</span>
+            <span class="tag tag-block">BLOCK 0/100</span>
+          </button>
+          <button class="switch-btn" data-profile="hardened_vault">
+            <span>Hardened Vault</span>
+            <span class="tag tag-verified">VERIFIED 100/100</span>
+          </button>
+          <button class="switch-btn" data-profile="crosscheck_realm">
+            <span>CrossCheck Registry Realm</span>
+            <span class="tag tag-verified">VERIFIED 100/100</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Active Profile Verdict & Attestation Card -->
+      <div class="panel score-card">
+        <div class="score-row">
+          <div class="score-ring is-block" id="score-ring">0</div>
+          <div class="meta-kv">
+            <div><strong id="active-pkg">gno.land/r/demo/vulnerable_vault</strong> <span class="tag tag-block" id="active-verdict">BLOCK</span></div>
+            <div><strong>Attestation SHA-256:</strong> <code id="active-digest">loading...</code></div>
+            <div><strong>Onyx-1 Proof:</strong> <span id="active-tx-info">Height 1713969</span></div>
+          </div>
+        </div>
+        <div class="sev-grid">
+          <div class="sev-box"><div class="num" id="cnt-critical">0</div><div class="lbl">CRITICAL</div></div>
+          <div class="sev-box"><div class="num" id="cnt-high">0</div><div class="lbl">HIGH</div></div>
+          <div class="sev-box"><div class="num" id="cnt-medium">0</div><div class="lbl">MEDIUM</div></div>
+          <div class="sev-box"><div class="num" id="cnt-low">0</div><div class="lbl">LOW</div></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 8-Rule Interrealm Phase-3 Detector Matrix & Findings Inspector -->
+    <section class="panel" style="margin-bottom: 20px;">
+      <div class="panel-header">
+        <h2 class="panel-title">8-Rule Interrealm Phase-3 Findings Inspector (<code>GNO-01..GNO-08</code>)</h2>
+        <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+          <div class="filter-bar" id="sev-filters">
+            <button class="filter-btn active" data-sev="ALL">ALL</button>
+            <button class="filter-btn" data-sev="CRITICAL">CRITICAL</button>
+            <button class="filter-btn" data-sev="HIGH">HIGH</button>
+            <button class="filter-btn" data-sev="MEDIUM">MEDIUM</button>
+            <button class="filter-btn" data-sev="LOW">LOW</button>
+          </div>
+          <button class="btn" id="btn-download-sarif">Download SARIF 2.1.0</button>
+          <button class="btn" id="btn-copy-digest">Copy SHA-256 Digest</button>
+        </div>
+      </div>
+
+      <div class="rule-matrix" id="rule-matrix"></div>
+      <div class="findings-list" id="findings-list"></div>
+    </section>
+
+    <!-- Lower Two-Column Grid: Stateful Fuzzer + Live Onyx-1 RPC & Badge -->
+    <section class="grid-2">
+      <!-- Stateful Fuzzer Counterexample Trace Viewer -->
+      <div class="panel">
+        <div class="panel-header">
+          <h2 class="panel-title">Stateful Fuzzer Counterexample Trace Viewer</h2>
+          <span class="tag tag-block" id="fuzz-status-pill">FAIL</span>
+        </div>
+        <div class="meta-kv" style="margin-bottom:12px;">
+          <div><strong>Campaign:</strong> <code id="fuzz-meta">seed=42 | steps=250 | invariants=6</code></div>
+        </div>
+        <div id="fuzz-traces"></div>
+        <div style="margin-top: 14px;">
+          <div class="eyebrow" style="margin-bottom:6px;">Call-Graph Security Edges</div>
+          <div id="call-graph-list" class="findings-list" style="max-height:220px;"></div>
+        </div>
+      </div>
+
+      <!-- Live Onyx-1 RPC vm/qrender & Trust Badge Embedder -->
+      <div style="display:grid; gap:20px; align-content:start;">
+        <div class="panel">
+          <div class="panel-header">
+            <h2 class="panel-title">Live <code>onyx-1</code> RPC &amp; <code>vm/qrender</code> Query</h2>
+            <button class="btn" id="btn-refresh-rpc">Refresh RPC</button>
+          </div>
+          <div class="rpc-form">
+            <input class="input" id="qrender-pkg" value="gno.land/r/g19hmgm8zj0uyss4v5g98p2n9x8nu2epvldmqyp4/crosscheck" placeholder="Realm package path" />
+            <input class="input" id="qrender-path" value="" placeholder="Render path (e.g. audit/gno.land/r/demo/hardened_vault)" />
+            <button class="btn btn-primary" id="btn-run-qrender">Query Onyx-1</button>
+          </div>
+          <div class="filter-bar" style="margin-bottom:10px;">
+            <button class="filter-btn preset-qrender" data-rpath="">Home Ledger</button>
+            <button class="filter-btn preset-qrender" data-rpath="audit/gno.land/r/demo/vulnerable_vault">:audit/vulnerable_vault</button>
+            <button class="filter-btn preset-qrender" data-rpath="audit/gno.land/r/demo/hardened_vault">:audit/hardened_vault</button>
+            <button class="filter-btn preset-qrender" data-rpath="badge/gno.land/r/demo/hardened_vault">:badge/hardened_vault</button>
+          </div>
+          <div class="qrender-output" id="qrender-output">
+            Querying live <code>onyx-1</code> ABCI <code>vm/qrender</code>...
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-header">
+            <h2 class="panel-title">Embeddable <code>gnoweb</code> SVG Trust Badge</h2>
+            <button class="btn" id="btn-live-svg">Fetch Live On-Chain SVG</button>
+          </div>
+          <div class="badge-stage">
+            <div id="badge-preview"></div>
+            <div style="display:flex; gap:8px; flex-wrap:wrap;">
+              <button class="btn" id="btn-copy-gno-embed">Copy Gno Render() Snippet</button>
+              <button class="btn" id="btn-copy-md-badge">Copy Markdown Badge</button>
+            </div>
+          </div>
+          <pre class="code-block" id="badge-snippet"></pre>
+        </div>
+      </div>
+    </section>
+
+    <footer class="footer">
+      <span>CrossCheck — AlphaRail Studio &bull; Gno.land Interrealm Phase-3 Security Suite</span>
+      <span>Registry: <code>gno.land/r/g19hmgm8zj0uyss4v5g98p2n9x8nu2epvldmqyp4/crosscheck</code> (Chain: <code>onyx-1</code>)</span>
+    </footer>
+  </main>
+
+  <div class="toast" id="toast"></div>
+  <script src="app.js"></script>
+</body>
+</html>
