@@ -356,9 +356,13 @@ func checkGNO07Governance(pf *gnoast.ParsedFile, fn *ast.FuncDecl, fnName string
 	lname := strings.ToLower(fn.Name.Name)
 
 	// (a) Hardcoded Bech32 address inside function body for auth comparison
+	// (ignore package path strings like "gno.land/r/g1.../pkg").
 	ast.Inspect(fn.Body, func(n ast.Node) bool {
 		lit, ok := n.(*ast.BasicLit)
 		if !ok || lit.Kind != token.STRING {
+			return true
+		}
+		if strings.Contains(lit.Value, "gno.land/") {
 			return true
 		}
 		if bech32AddrRe.MatchString(lit.Value) {
