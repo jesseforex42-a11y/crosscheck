@@ -6,9 +6,10 @@
 
 | Artifact / Live Proof | Verified Link / Reference | Measured Status |
 | :--- | :--- | :--- |
+| **1080p Narrated Demo Video** | https://youtu.be/deMA5EMHlt8 ([`docs/crosscheck_demo_1080p.mp4`](docs/crosscheck_demo_1080p.mp4)) | **PUBLIC LIVE** (`90.6s`, `1080p30`, `-14.0 LUFS`, `12.65 MB`) |
 | **Live Onyx-1 Registry Realm (`gnoweb`)** | https://onyx.testnets.gno.land/r/g19hmgm8zj0uyss4v5g98p2n9x8nu2epvldmqyp4/crosscheck | **HTTP 200 LIVE** (Block `#1713944`, 3 audited realms) |
 | **Live Onyx-1 RPC Endpoint** | https://rpc.onyx.testnets.gno.land:443/status | **Chain `onyx-1`** (CORS enabled, `vm/qrender` + `vm/qeval` live) |
-| **Interactive Static Web Explorer** | [`docs/index.html`](docs/index.html) (`docs/app.js`, `docs/demo-data.json`) | **4/4 E2E verified** + live `onyx-1` RPC queries |
+| **Interactive Static Web Explorer** | https://jesseforex42-a11y.github.io/crosscheck/ ([`docs/index.html`](docs/index.html)) | **4/4 E2E verified** + live `onyx-1` RPC queries |
 | **Deployer Address & Realm Deploy TX** | `g19hmgm8zj0uyss4v5g98p2n9x8nu2epvldmqyp4` (`WADy1hCnFNQGu/CZi7GLhBdFYb9vO13MlqMUJ6u0PiY=`) | **Committed** (`31,651,781` gas, `0` errors) |
 | **On-Chain `BLOCK` Sample Audit** | `gno.land/r/demo/vulnerable_vault` (`YLLec5FiaM2AE69crSUlO/JTjB5KQW/m2FRLg5takMs=`) | **Block `#1713969`** (`BLOCK 0/100`, 19 findings, 6/6 invariants failed) |
 | **On-Chain `VERIFIED` Sample Audit** | `gno.land/r/demo/hardened_vault` (`tgDiIQnA+s0piiDLmv/43oFpGnAFlDsusukdXFtWHJY=`) | **Block `#1713970`** (`VERIFIED 100/100`, 0 findings, 4/4 `gno test`) |
