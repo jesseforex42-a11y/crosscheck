@@ -146,7 +146,7 @@
       } else if (line.startsWith("- ")) {
         out.push(`<div style="margin:3px 0;">&bull; ${formatInlineMd(line.slice(2))}</div>`);
       } else if (line === "---") {
-        out.push('<hr style="border:none;border-top:1px solid #1e293b;margin:8px 0;" />');
+        out.push('<hr style="border:none;border-top:1px solid var(--border);margin:8px 0;" />');
       } else if (line === "") {
         out.push('<div style="height:6px;"></div>');
       } else {
@@ -162,8 +162,9 @@
     // Render inline SVG data-URI badges safely
     s = s.replace(
       /!\[([^\]]*)\]\((data:image\/svg\+xml;base64,[A-Za-z0-9+/=]+)\)/g,
-      (_, alt, uri) => `<img src="${uri}" alt="${alt}" style="vertical-align:middle;max-height:24px;" />`
+      (_, alt, uri) => `<img src="${uri}" alt="${alt}" style="vertical-align:middle;max-height:22px;" />`
     );
+    s = s.replace(/\\([._\-])/g, "$1");
     s = s.replace(/`([^`]+)`/g, "<code>$1</code>");
     s = s.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
     return s;
@@ -173,12 +174,12 @@
     const pkg = $("qrender-pkg").value.trim();
     const rpath = $("qrender-path").value.trim();
     const box = $("qrender-output");
-    box.innerHTML = `<span style="color:#94a3b8;">Querying <code>${escHtml(pkg)}:${escHtml(rpath)}</code> on <code>onyx-1</code>...</span>`;
+    box.innerHTML = `<span style="color:var(--text-muted);">Querying <code>${escHtml(pkg)}:${escHtml(rpath)}</code> on <code>onyx-1</code>...</span>`;
     try {
       const md = await queryAbci("vm/qrender", `${pkg}:${rpath}`);
       box.innerHTML = renderMarkdownSafe(md);
     } catch (err) {
-      box.innerHTML = `<div style="color:#fca5a5;">Live RPC query failed (${escHtml(err.message)}). Pre-seeded CLI verification data remains active above.</div>`;
+      box.innerHTML = `<div style="color:var(--crimson);">Live RPC query failed (${escHtml(err.message)}). Pre-seeded CLI verification data remains active above.</div>`;
     }
   }
 
@@ -237,6 +238,10 @@
     renderBadge(prof);
   }
 
+  function cleanTitle(str) {
+    return String(str || "").replace(/^\]\s*/, "");
+  }
+
   function renderRuleMatrix(scan) {
     const counts = {};
     for (const f of scan.findings || []) {
@@ -248,13 +253,14 @@
         const c = counts[rule.id] || 0;
         const badge = c > 0 ? `<span class="tag sev-${escHtml(rule.severity)}">${c} hit${c > 1 ? "s" : ""}</span>` : `<span class="tag tag-verified">PASS</span>`;
         const activeCls = activeRule === rule.id ? "active" : "";
+        const title = cleanTitle(rule.title);
         return `
           <button class="rule-chip ${activeCls}" data-rule="${escHtml(rule.id)}">
             <div class="rule-chip-top">
               <span>${escHtml(rule.id)}</span>
               ${badge}
             </div>
-            <div class="rule-chip-name" title="${escHtml(rule.title)}">${escHtml(rule.title)}</div>
+            <div class="rule-chip-name" title="${escHtml(title)}">${escHtml(title)}</div>
           </button>
         `;
       })
@@ -280,13 +286,13 @@
 
     if (findings.length === 0) {
       list.innerHTML = `
-        <div class="finding-card" style="border-color:rgba(16,185,129,0.4);">
+        <div class="finding-card is-clean">
           <div class="finding-head">
             <strong>0 Interrealm Phase-3 Findings${activeRule !== "ALL" ? ` for ${escHtml(activeRule)}` : ""}</strong>
             <span class="tag tag-verified">CLEAN PASS</span>
           </div>
-          <div style="font-size:13px;color:var(--text-muted);">
-            All checked detectors passed for <code>${escHtml(scan.package_path)}</code>. Attestation digest <code>${escHtml(scan.attestation_digest)}</code> is anchored on <code>onyx-1</code>.
+          <div class="finding-msg" style="margin-bottom:0;">
+            All checked detectors passed for <code>${escHtml(scan.package_path)}</code>. Attestation digest <code class="mono-wrap">${escHtml(scan.attestation_digest)}</code> is anchored on <code>onyx-1</code>.
           </div>
         </div>
       `;
@@ -300,12 +306,12 @@
           ? `
             <div class="diff-grid">
               <div class="diff-box bad">
-                <div class="diff-label" style="color:#fca5a5;">Vulnerable Pattern</div>
-                <pre style="margin:0;">${escHtml(diff.bad)}</pre>
+                <div class="diff-label">Vulnerable Pattern</div>
+                <pre>${escHtml(diff.bad)}</pre>
               </div>
               <div class="diff-box good">
-                <div class="diff-label" style="color:#6ee7b7;">Hardened Remediation</div>
-                <pre style="margin:0;">${escHtml(diff.good)}</pre>
+                <div class="diff-label">Hardened Remediation</div>
+                <pre>${escHtml(diff.good)}</pre>
               </div>
             </div>
           `
@@ -313,15 +319,15 @@
         return `
           <div class="finding-card">
             <div class="finding-head">
-              <div>
+              <div class="finding-title-group">
                 <span class="tag sev-${escHtml(f.severity)}">${escHtml(f.severity)}</span>
-                <strong style="margin-left:6px;">${escHtml(f.rule_id)} &mdash; ${escHtml(f.title)}</strong>
+                <strong>${escHtml(f.rule_id)} &mdash; ${escHtml(cleanTitle(f.title))}</strong>
               </div>
               <span class="finding-loc">${escHtml(f.file)}:${f.line} ${f.function ? `(${escHtml(f.function)})` : ""}</span>
             </div>
             <div class="code-block">${escHtml(f.snippet)}</div>
-            <div style="font-size:13px;color:var(--text-muted);margin-bottom:6px;">${escHtml(f.message)}</div>
-            <div style="font-size:12px;color:#6ee7b7;"><strong>Fix:</strong> ${escHtml(f.remediation)}</div>
+            <div class="finding-msg">${escHtml(f.message)}</div>
+            <div class="finding-fix"><strong>Fix:</strong> ${escHtml(f.remediation)}</div>
             ${diffHtml}
           </div>
         `;
@@ -338,7 +344,7 @@
     const tracesEl = $("fuzz-traces");
     if (!fuzz.failures || fuzz.failures.length === 0) {
       tracesEl.innerHTML = `
-        <div class="trace-card" style="border-color:rgba(16,185,129,0.4);">
+        <div class="trace-card is-clean">
           <strong>All ${fuzz.invariants_checked} Stateful Invariants Held Across ${fuzz.iterations} Steps</strong>
           <div style="font-size:12.5px;color:var(--text-muted);margin-top:4px;">
             Conservation of funds, caller isolation, admin immutability, arithmetic non-panic, bounded gas execution, and banker envelope integrity held with 0 counterexamples.
@@ -373,12 +379,12 @@
       .slice(0, 24)
       .map(
         (e) => `
-        <div class="finding-card" style="padding:8px 10px;">
-          <div style="display:flex;justify-content:space-between;gap:8px;font-family:var(--font-mono);font-size:11.5px;">
-            <span><strong>${escHtml(e.from)}</strong> &rarr; ${escHtml(e.to)}</span>
+        <div class="finding-card cg-card">
+          <div class="cg-row">
+            <span class="mono-wrap"><strong>${escHtml(e.from)}</strong> &rarr; ${escHtml(e.to)}</span>
             <span class="tag ${e.kind === "unsafe_origin" ? "tag-block" : "tag-low"}">${escHtml(e.kind)}</span>
           </div>
-          <div style="font-size:11px;color:var(--text-dim);">${escHtml(e.file)}:${e.line} ${e.crossing ? "&bull; crossing(cur realm)" : ""}</div>
+          <div class="cg-meta">${escHtml(e.file)}:${e.line} ${e.crossing ? "&bull; crossing(cur realm)" : ""}</div>
         </div>
       `
       )
