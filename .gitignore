@@ -1,6 +1,6 @@
 # Binaries and build outputs
-bin/
-crosscheck
+/bin/
+/crosscheck
 *.exe
 *.out
 *.test
