@@ -1,0 +1,18 @@
+# Binaries and build outputs
+bin/
+crosscheck
+*.exe
+*.out
+*.test
+
+# Local environment & wallet material (never commit keys)
+.env
+.env.local
+*.key
+*.mnemonic
+gnokey-home/
+
+# IDE & OS
+.DS_Store
+.vscode/
+.idea/
