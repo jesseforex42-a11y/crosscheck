@@ -16,3 +16,7 @@ gnokey-home/
 .DS_Store
 .vscode/
 .idea/
+
+# Python test caches
+__pycache__/
+*.pyc
