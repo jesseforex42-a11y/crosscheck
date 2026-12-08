@@ -95,9 +95,17 @@ Never commit `.env`, private keys, mnemonics, or compiled binaries.
 - `cmd/crosscheck/` — CLI entrypoint (`scan`, `fuzz`, `badge`, `onyx-query`, `rules`)
 - `pkg/gnoast/` — Line-preserving Gno Interrealm Phase-3 (`cur realm`, `cross(cur)`) AST preprocessor
 - `pkg/analyzer/` — 8 Phase-3 security detectors (`GNO-01..GNO-08`), call-graph builder, SARIF 2.1.0 & SVG badge generator
-- `pkg/fuzzer/` — Deterministic PRNG stateful invariant fuzzer + `gno test` harness
+- `pkg/fuzzer/` — Deterministic PRNG Phase-3 attack-model simulator (seeded by static AST posture) + real GnoVM `gno test` property harness (`-gno-bin`)
 - `pkg/onyx/` — Zero-dependency Tendermint2 JSON-RPC client (`vm/qrender`, `vm/qpaths`, `/status`)
 - `realm/crosscheck/` — On-chain Gno.land attestation registry, community challenge protocol & SVG badge emitter
 - `examples/vulnerable_vault/` & `examples/hardened_vault/` — Before/after benchmark realms
 - `docs/` — Static GitHub Pages interactive explorer (`index.html`, `app.js`, `styles.css`, `demo-data.json`)
-- `tests/` & `scripts/` — E2E verification suite and reproducible `demo-data.json` generator
+- `tests/` & `scripts/` — Portable E2E verification suite (auto-builds CLI via `go build`) and reproducible `demo-data.json` generator
+
+> **Fuzzer Transparency Note:** `crosscheck fuzz` runs a deterministic Go-native Phase-3 attack-model simulator seeded by the realm's static AST findings (producing reproducible counterexample traces for `GNO-01..GNO-08` without requiring a local GnoVM binary). Pass `-gno-bin $(which gno)` (or run `gno test -v .` directly inside `realm/crosscheck` and `examples/*`) to execute real GnoVM property and unit tests.
+
+---
+
+## License
+
+Released under the [MIT License](LICENSE). Copyright (c) 2026 AlphaRail Studio.

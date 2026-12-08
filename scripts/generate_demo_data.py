@@ -2,12 +2,38 @@
 """Generate docs/demo-data.json directly from live CrossCheck CLI scan, SARIF, fuzz, and badge outputs."""
 from __future__ import annotations
 
+import atexit
 import json
+import os
+import shutil
 import subprocess
+import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-BIN = "/mnt/d/03-ai-content-data/bounty-factory/go-cache/bin/crosscheck"
+
+
+def _resolve_crosscheck_bin() -> str:
+    env_bin = os.environ.get("CROSSCHECK_BIN")
+    if env_bin and Path(env_bin).is_file():
+        return env_bin
+    which_bin = shutil.which("crosscheck")
+    if which_bin:
+        return which_bin
+    tmp_dir = Path(tempfile.mkdtemp(prefix="crosscheck-demo-"))
+    atexit.register(shutil.rmtree, tmp_dir, True)
+    built = tmp_dir / "crosscheck"
+    subprocess.run(
+        ["go", "build", "-o", str(built), "./cmd/crosscheck"],
+        cwd=ROOT,
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+    return str(built)
+
+
+BIN = _resolve_crosscheck_bin()
 OUT_PATH = ROOT / "docs" / "demo-data.json"
 
 TARGETS = [

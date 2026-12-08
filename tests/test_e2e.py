@@ -2,18 +2,39 @@
 """End-to-end verification tests for CrossCheck CLI, examples, and web explorer artifacts."""
 from __future__ import annotations
 
+import atexit
 import json
 import os
 import shutil
 import subprocess
+import tempfile
 import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-BIN = os.environ.get(
-    "CROSSCHECK_BIN",
-    shutil.which("crosscheck") or "/mnt/d/03-ai-content-data/bounty-factory/go-cache/bin/crosscheck",
-)
+
+
+def _resolve_crosscheck_bin() -> str:
+    env_bin = os.environ.get("CROSSCHECK_BIN")
+    if env_bin and Path(env_bin).is_file():
+        return env_bin
+    which_bin = shutil.which("crosscheck")
+    if which_bin:
+        return which_bin
+    tmp_dir = Path(tempfile.mkdtemp(prefix="crosscheck-e2e-"))
+    atexit.register(shutil.rmtree, tmp_dir, True)
+    built = tmp_dir / "crosscheck"
+    subprocess.run(
+        ["go", "build", "-o", str(built), "./cmd/crosscheck"],
+        cwd=ROOT,
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+    return str(built)
+
+
+BIN = _resolve_crosscheck_bin()
 
 
 class CrossCheckE2ETest(unittest.TestCase):

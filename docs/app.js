@@ -188,7 +188,14 @@
     const targetPkg = prof.scan.package_path;
     try {
       const raw = await queryAbci("vm/qeval", `${REGISTRY_PKG}.GetBadgeSVG(${JSON.stringify(targetPkg)})`);
-      const match = raw.match(/<svg[\s\S]*?<\/svg>/);
+      let decoded = raw;
+      const quoted = raw.match(/^\s*\(\s*("(?:\\.|[^"\\])*")\s+string\s*\)\s*$/s);
+      if (quoted) {
+        decoded = JSON.parse(quoted[1]);
+      } else {
+        decoded = raw.replace(/\\"/g, '"').replace(/\\n/g, "\n").replace(/\\\\/g, "\\");
+      }
+      const match = decoded.match(/<svg[\s\S]*?<\/svg>/);
       if (match) {
         $("badge-preview").innerHTML = match[0];
         showToast("Fetched live SVG badge from onyx-1");
